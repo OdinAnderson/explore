@@ -140,6 +140,15 @@ function validate(data) {
 // placeholders render publicly whatever their visibility: they carry no data.
 const isPrivate = app => app.visibility === 'authenticated' && app.status !== 'coming-soon';
 
+// Standard card order, in every section: newest `added` first. apps.json is
+// append-only, so on a same-day tie the entry listed later is the newer one.
+function newestFirst(apps) {
+  return apps
+    .map((app, i) => ({ app, i }))
+    .sort((a, b) => b.app.added.localeCompare(a.app.added) || b.i - a.i)
+    .map(({ app }) => app);
+}
+
 // ── Render one card ──────────────────────────────────────────────────────────
 function renderCard(app) {
   const comingSoon = app.status === 'coming-soon';
@@ -647,10 +656,11 @@ function build(opts) {
   validate(data);
 
   const oaks = opts.target === 'oaks';
-  const publicApps = data.apps.filter(a => a.visibility === 'public');
+  const apps = newestFirst(data.apps);
+  const publicApps = apps.filter(a => a.visibility === 'public');
   // Authenticated placeholders (coming-soon) still render in the public page.
-  const authPlaceholders = data.apps.filter(a => a.visibility === 'authenticated' && !isPrivate(a));
-  const privateApps = data.apps.filter(isPrivate);
+  const authPlaceholders = apps.filter(a => a.visibility === 'authenticated' && !isPrivate(a));
+  const privateApps = apps.filter(isPrivate);
 
   const template = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   let html = template;
