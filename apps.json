@@ -55,6 +55,19 @@
       "updated": "2026-09-04"
     },
     {
+      "id": "starship-tracker",
+      "name": "Starship Fleet Tracker",
+      "description": "Where every Starship V2 and V3 ship and booster stands, from first stacking to launch.",
+      "url": "https://beachmonkey-ai.github.io/starship-tracker/",
+      "repo": "BeachMonkey-AI/starship-tracker",
+      "icon": { "emoji": "🚀", "favicon": "never", "src": "/icons/starship-tracker.svg" },
+      "tags": ["space", "tracker"],
+      "status": "live",
+      "visibility": "public",
+      "added": "2026-12-06",
+      "updated": "2026-12-06"
+    },
+    {
       "id": "vrp-modeler",
       "name": "VRP Offer Modeler",
       "description": "Model a Voluntary Retirement Program offer — compare stay vs. layoff vs. VRP and find your personal take/stay breakpoint.",
