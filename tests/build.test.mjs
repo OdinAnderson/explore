@@ -90,12 +90,15 @@ function loaderScript(html) {
   return m ? m[1] : null;
 }
 
-test('default build: public cards and placeholders exactly as apps.json lists them', t => {
+test('default build: public cards and placeholders, newest added first', t => {
   const out = tempDir(t);
   buildOk(t, ['--out', out]);
   const html = read(out, 'index.html');
 
   const expected = readApps().apps
+    .map((a, i) => ({ a, i }))
+    .sort((x, y) => y.a.added.localeCompare(x.a.added) || y.i - x.i)
+    .map(({ a }) => a)
     .filter(a => a.visibility === 'public' || a.status === 'coming-soon')
     // Public section first, then the sign-in section's placeholders.
     .sort((a, b) => (a.visibility === 'public' ? 0 : 1) - (b.visibility === 'public' ? 0 : 1))
@@ -126,6 +129,24 @@ test('default build: no private dir, no VERSION, ships the SWA config', t => {
   assert.equal(loaderScript(read(out, 'index.html')), null);
   assert.match(read(out, 'index.html'), /data-app-id="private-tool"/);
   assert.match(read(out, 'index.html'), /class="card coming-soon private-placeholder"/);
+});
+
+test('cards sort newest added first, ties broken by later apps.json position', t => {
+  const dir = tempDir(t);
+  const out = path.join(dir, 'out');
+  const base = readApps().apps.find(a => a.visibility === 'public');
+  const card = (id, added) => ({ ...base, id, name: `Card ${id}`, url: `https://${id}.example.net/`, added, updated: added });
+  const apps = writeAppsFixture(dir, [
+    card('old', '2026-01-01'),
+    card('tie-first', '2026-03-03'),
+    card('newest', '2026-12-31'),
+    card('tie-second', '2026-03-03'),
+  ]);
+  buildOk(t, ['--out', out, '--apps', apps]);
+  assert.deepEqual(
+    cardsOf(read(out, 'index.html')).map(c => c.title),
+    ['Card newest', 'Card tie-second', 'Card tie-first', 'Card old'],
+  );
 });
 
 test('default build with a live private tile: no private data in any file', t => {
@@ -385,8 +406,9 @@ test('real catalog: Flock Dashboard and Parley are private, WODin and Private To
   assert.equal(loaderScript(read(azure, 'index.html')), null);
 
   const tiles = JSON.parse(read(oaks, 'private/tiles.json'));
-  assert.deepEqual(tiles.tiles.map(tile => tile.id), ['flock-dashboard', 'parley']);
-  const flock = tiles.tiles[0];
+  // Same added date: the later apps.json entry (parley) sorts first.
+  assert.deepEqual(tiles.tiles.map(tile => tile.id), ['parley', 'flock-dashboard']);
+  const flock = tiles.tiles.find(tile => tile.id === 'flock-dashboard');
   assert.equal(flock.name, FLOCK_NAME);
   assert.equal(flock.description, 'Shared Flock dashboards: backlog, snapshots, and more.');
   assert.equal(flock.url, FLOCK_URL);
@@ -394,7 +416,7 @@ test('real catalog: Flock Dashboard and Parley are private, WODin and Private To
   assert.deepEqual(flock.icon, { emoji: '📊', favicon: 'never' });
   assert.deepEqual(flock.tags, ['dashboard']);
   assert.equal(flock.status, 'live');
-  const parley = tiles.tiles[1];
+  const parley = tiles.tiles.find(tile => tile.id === 'parley');
   assert.equal(parley.name, PARLEY_NAME);
   assert.equal(parley.description, 'The page where an agent hands a plan to a person and gets a structured done signal back.');
   assert.equal(parley.url, PARLEY_URL);
