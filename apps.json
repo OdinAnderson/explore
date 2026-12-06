@@ -60,7 +60,7 @@
       "description": "Where every Starship V2 and V3 ship and booster stands, from first stacking to launch.",
       "url": "https://beachmonkey-ai.github.io/starship-tracker/",
       "repo": "BeachMonkey-AI/starship-tracker",
-      "icon": { "emoji": "🚀", "favicon": "never" },
+      "icon": { "emoji": "🚀", "favicon": "never", "src": "/icons/starship-tracker.svg" },
       "tags": ["space", "tracker"],
       "status": "live",
       "visibility": "public",
