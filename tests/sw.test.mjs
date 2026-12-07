@@ -49,9 +49,9 @@ function handles(listeners, pathname, method = 'GET') {
   return responded;
 }
 
-function builtSw(t) {
+function builtSw(t, extra = []) {
   const out = tempDir(t);
-  buildOk(t, ['--out', path.join(out, 'site'), '--target', 'oaks']);
+  buildOk(t, ['--out', path.join(out, 'site'), '--target', 'oaks', ...extra]);
   return read(path.join(out, 'site'), 'sw.js');
 }
 
@@ -81,4 +81,15 @@ test('sw.js: activate deletes old caches and cached private/sign-in entries', as
   await done;
   assert.deepEqual(deleted.caches, ['explore-old']);
   assert.deepEqual(deleted.entries.sort(), ['/_sso/me', '/private/tiles.json']);
+});
+
+test('sw.js with base /explore: network-only paths sit under the base, /_sso/ at the root', t => {
+  const { listeners } = loadSw(builtSw(t, ['--base-path', '/explore']), {});
+  for (const p of ['/explore/private/', '/explore/private/tiles.json', '/explore/private', '/_sso/me',
+    '/_sso/callback?x=1', '/explore/_sso/me', '/explore/healthz', '/explore/VERSION']) {
+    assert.equal(handles(listeners, p), false, `${p} goes straight to the network`);
+  }
+  for (const p of ['/explore/', '/explore/manifest.json', '/explore/icons/icon-192.png', '/explore/privateer']) {
+    assert.equal(handles(listeners, p), true, `${p} is handled`);
+  }
 });

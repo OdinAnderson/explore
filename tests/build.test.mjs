@@ -90,6 +90,8 @@ function loaderScript(html) {
   return m ? m[1] : null;
 }
 
+const rank = a => (a.visibility !== 'public' ? 2 : a.category === 'professional' ? 0 : 1);
+
 test('default build: public cards and placeholders, newest added first', t => {
   const out = tempDir(t);
   buildOk(t, ['--out', out]);
@@ -100,8 +102,10 @@ test('default build: public cards and placeholders, newest added first', t => {
     .sort((x, y) => y.a.added.localeCompare(x.a.added) || y.i - x.i)
     .map(({ a }) => a)
     .filter(a => a.visibility === 'public' || a.status === 'coming-soon')
-    // Public section first, then the sign-in section's placeholders.
-    .sort((a, b) => (a.visibility === 'public' ? 0 : 1) - (b.visibility === 'public' ? 0 : 1))
+    // Public section first (Professional group, then Personal), then the
+    // sign-in section's placeholders. Array.sort is stable, so newest-first
+    // order holds inside each group.
+    .sort((a, b) => rank(a) - rank(b))
     .map(a => ({
       cls: cardClass(a),
       href: a.status === 'coming-soon' ? '#' : a.url,
@@ -199,6 +203,7 @@ test('oaks build: the private tile is only in private/tiles.json', t => {
   assert.deepEqual(tiles.tiles.find(tile => tile.id === SECRET.id), {
     id: SECRET.id, name: SECRET.name, description: SECRET.description, url: SECRET.url,
     repo: SECRET.repo, icon: SECRET.icon, tags: SECRET.tags, status: SECRET.status,
+    category: SECRET.category,
   });
   assert.equal(tiles.tiles.find(tile => tile.id === 'flock-dashboard').url, FLOCK_URL);
   assert.equal(tiles.tiles.find(tile => tile.id === 'parley').url, PARLEY_URL);
@@ -565,4 +570,84 @@ test('schema validation rejects bad entries', async t => {
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /version must be 1/);
   });
+});
+
+test('public section groups cards under Professional then Personal', t => {
+  const out = tempDir(t);
+  buildOk(t, ['--out', out]);
+  const html = read(out, 'index.html');
+  const groups = [...html.matchAll(/<h3 class="group-heading" id="group-([a-z]+)">([^<]*)<\/h3>/g)].map(m => [m[1], m[2]]);
+  assert.deepEqual(groups, [['professional', 'Professional'], ['personal', 'Personal']]);
+  const pro = html.match(/<div class="grid" data-group="professional">([\s\S]*?)<h3/)[1];
+  const proTitles = cardsOf(pro).map(c => c.title);
+  const expected = readApps().apps
+    .filter(a => a.visibility === 'public' && a.category === 'professional').map(a => a.name);
+  assert.deepEqual(proTitles.sort(), expected.sort());
+  assert.ok(proTitles.includes('WODin'));
+});
+
+test('a group with no public cards is left out', t => {
+  const dir = tempDir(t);
+  const out = path.join(dir, 'out');
+  const apps = readApps().apps.map(a => ({ ...a, category: 'personal' }));
+  buildOk(t, ['--out', out, '--apps', writeAppsFixture(dir, apps)]);
+  const html = read(out, 'index.html');
+  assert.ok(!html.includes('id="group-professional"'));
+  assert.ok(html.includes('id="group-personal"'));
+});
+
+test('apps.json: category is required and must be professional or personal', t => {
+  const dir = tempDir(t);
+  const good = readApps().apps.find(a => a.id === 'wodin');
+  for (const bad of [{ ...good, category: 'work' }, (({ category, ...rest }) => rest)(good)]) {
+    const r = runBuild(['--out', path.join(dir, 'out'), '--apps', writeAppsFixture(dir, [bad])]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /category must be "professional" or "personal"/);
+  }
+});
+
+test('--base-path /explore prefixes every site path; the default build stays at the root', t => {
+  const dir = tempDir(t);
+  const out = path.join(dir, 'out');
+  const plain = path.join(dir, 'plain');
+  buildOk(t, ['--out', out, '--target', 'oaks', '--base-path', '/explore', '--version-tag', 'v1']);
+  buildOk(t, ['--out', plain, '--target', 'oaks']);
+
+  const html = read(out, 'index.html');
+  assert.ok(!html.includes('%BASE%'));
+  assert.match(html, /<link rel="manifest" href="\/explore\/manifest\.json"/);
+  assert.match(html, /<link rel="icon" href="\/explore\/icons\/icon-192\.png"/);
+  assert.match(html, /serviceWorker\.register\('\/explore\/sw\.js'\)/);
+  assert.match(html, /src="\/explore\/icons\/wodin\.svg"/);
+  assert.match(html, /var BASE = "\/explore";/);
+  // Same cards, same order; only same-origin icon paths change.
+  assert.deepEqual(cardsOf(html).map(c => c.title), cardsOf(read(plain, 'index.html')).map(c => c.title));
+
+  const manifest = JSON.parse(read(out, 'manifest.json'));
+  assert.equal(manifest.start_url, '/explore/');
+  assert.equal(manifest.scope, '/explore/');
+  assert.deepEqual(manifest.icons.map(i => i.src), ['/explore/icons/icon-192.png', '/explore/icons/icon-512.png']);
+
+  assert.match(read(out, 'sw.js'), /const BASE    = '\/explore';/);
+  assert.match(read(out, 'private/index.html'), /location\.replace\('\/explore\/'\)/);
+  assert.match(read(out, 'VERSION'), /^tag=v1$/m);
+
+  const plainHtml = read(plain, 'index.html');
+  assert.ok(!plainHtml.includes('%BASE%'));
+  assert.match(plainHtml, /<link rel="manifest" href="\/manifest\.json"/);
+  assert.match(read(plain, 'sw.js'), /const BASE    = '';/);
+  assert.equal(JSON.parse(read(plain, 'manifest.json')).start_url, '/');
+  assert.match(read(plain, 'private/index.html'), /location\.replace\('\/'\)/);
+});
+
+test('EXPLORE_BASE_PATH works like --base-path; a trailing slash is dropped; bad paths fail', t => {
+  const dir = tempDir(t);
+  const out = path.join(dir, 'out');
+  buildOk(t, ['--out', out], { EXPLORE_BASE_PATH: '/explore/' });
+  assert.match(read(out, 'sw.js'), /const BASE    = '\/explore';/);
+  for (const bad of ['explore', '/ex plore', "/x'y", '/a/../b', '//evil.example', '/x"y']) {
+    const r = runBuild(['--out', out, '--base-path', bad]);
+    assert.equal(r.status, 1, `rejects ${JSON.stringify(bad)}`);
+    assert.match(r.stderr, /base path/);
+  }
 });

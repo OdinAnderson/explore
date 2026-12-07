@@ -69,6 +69,7 @@ export const SECRET = {
   tags: ['private'],
   status: 'live',
   visibility: 'authenticated',
+  category: 'personal',
   added: '2026-11-01',
   updated: '2026-11-01',
 };

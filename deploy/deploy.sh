@@ -5,20 +5,26 @@
 #
 # Exports the tag with `git archive` (the worktree is never touched), runs the
 # oaks build there, copies the site to oaks, installs it as
-# /opt/explore/releases/<tag>/ (verified by SHA256, VERSION written last),
-# then atomically points /opt/explore/current at it and checks
-# https://<hostname>/VERSION through the local Caddy.
+# <deploy dir>/releases/<tag>/ (verified by SHA256, VERSION written last),
+# then atomically points <deploy dir>/current at it and checks
+# https://<hostname><base path>/VERSION through the local Caddy.
 # Safe to re-run with the same tag; run it with an older tag to roll back.
 # Static files only: no service is restarted.
 #
 # Environment:
 #   EXPLORE_DEPLOY_HOST  ssh host (default: oaks)
-#   EXPLORE_HOSTNAME     Caddy site name to check (default: explore-new.odinz.net)
+#   EXPLORE_HOSTNAME     Caddy site name to check (default: beachmonkey.ai)
+#   EXPLORE_BASE_PATH    URL path the site is served under (default: /explore;
+#                        set it to empty for a site at a domain root)
+#   EXPLORE_DEPLOY_DIR   install dir on the host (default: /opt/explore-bm, the
+#                        beachmonkey.ai/explore site; /opt/explore is the old
+#                        root-path site at explore.odinz.net)
 set -euo pipefail
 
 HOST="${EXPLORE_DEPLOY_HOST:-oaks}"
-SITE_HOSTNAME="${EXPLORE_HOSTNAME:-explore-new.odinz.net}"
-BASE=/opt/explore
+SITE_HOSTNAME="${EXPLORE_HOSTNAME:-beachmonkey.ai}"
+BASE_PATH="${EXPLORE_BASE_PATH-/explore}"
+BASE="${EXPLORE_DEPLOY_DIR:-/opt/explore-bm}"
 
 die() { echo "deploy: FAIL: $*" >&2; exit 1; }
 
@@ -29,6 +35,19 @@ case "$TAG" in
 esac
 case "$SITE_HOSTNAME" in
     ''|*[!A-Za-z0-9.-]*|-*|.*) die "EXPLORE_HOSTNAME '$SITE_HOSTNAME' has unexpected characters" ;;
+esac
+case "$BASE_PATH" in
+    '') ;;
+    /*[!A-Za-z0-9._/-]*|*//*|*/|*/.|*/./*|*/..|*/../*) die "EXPLORE_BASE_PATH '$BASE_PATH' has unexpected characters" ;;
+    /*) ;;
+    *) die "EXPLORE_BASE_PATH '$BASE_PATH' must start with / (e.g. /explore) or be empty" ;;
+esac
+case "$BASE" in
+    /opt/*|/srv/*) ;;
+    *) die "EXPLORE_DEPLOY_DIR '$BASE' must be under /opt or /srv" ;;
+esac
+case "$BASE" in
+    *[!A-Za-z0-9._/-]*|*//*|*/|*/.|*/./*|*/..|*/../*) die "EXPLORE_DEPLOY_DIR '$BASE' has unexpected characters" ;;
 esac
 case "$HOST" in
     ''|-*|*[!A-Za-z0-9.@_-]*) die "EXPLORE_DEPLOY_HOST '$HOST' has unexpected characters" ;;
@@ -45,7 +64,7 @@ if ! SHA="$(git rev-parse -q --verify "refs/tags/$TAG^{commit}")"; then
     SHA="$(git rev-parse -q --verify "refs/tags/$TAG^{commit}")" \
         || die "tag $TAG does not exist (locally or on origin)"
 fi
-echo "deploy: $TAG -> $SHA to $HOST:$BASE (site $SITE_HOSTNAME)"
+echo "deploy: $TAG -> $SHA to $HOST:$BASE (site https://$SITE_HOSTNAME$BASE_PATH/)"
 
 # --- Build locally from the tag's tree ------------------------------------------
 LOCAL_TMP="$(mktemp -d "${TMPDIR:-/tmp}/explore-deploy.XXXXXX")"
@@ -66,7 +85,7 @@ git -c core.autocrlf=false -c core.eol=lf archive --format=tar "$SHA" | tar -x -
 (
     cd "$LOCAL_TMP/export"
     EXPLORE_TARGET=oaks EXPLORE_VERSION_TAG="$TAG" EXPLORE_VERSION_COMMIT="$SHA" \
-        node scripts/build.mjs --out site
+        EXPLORE_BASE_PATH="$BASE_PATH" node scripts/build.mjs --out site
 ) || die "build of $TAG failed"
 [ -f "$LOCAL_TMP/export/site/VERSION" ] && [ -f "$LOCAL_TMP/export/site/private/tiles.json" ] \
     || die "tag $TAG predates the oaks build (no VERSION or private/tiles.json); deploy a newer tag"
@@ -86,9 +105,9 @@ sed -i 's/^\([0-9a-f]\{64\}\) \*/\1  /' "$P/SHA256SUMS"
 cat > "$P/remote.sh" <<'REMOTE'
 #!/usr/bin/env bash
 # Runs on oaks from the staging dir. Installs the release, verifies it, switches
-# /opt/explore/current, prunes old releases and checks VERSION through Caddy.
+# <deploy dir>/current, prunes old releases and checks VERSION through Caddy.
 set -euo pipefail
-tag="$1"; site="$2"; base="$3"
+tag="$1"; site="$2"; base="$3"; path_prefix="${4:-}"
 cd "$(dirname "$0")"
 fail() { echo "remote: FAIL: $*" >&2; exit 1; }
 sudo -n true 2>/dev/null || fail "sudo needs a password; aborting"
@@ -166,7 +185,7 @@ echo "remote: $current -> $rel (was ${prev:-none})"
 # Check what Caddy actually serves.
 got=""
 for _ in 1 2 3 4 5; do
-    body="$(curl -s --max-time 5 --resolve "$site:443:127.0.0.1" "https://$site/VERSION" || true)"
+    body="$(curl -s --max-time 5 --resolve "$site:443:127.0.0.1" "https://$site$path_prefix/VERSION" || true)"
     got="$(printf '%s\n' "$body" | sed -n 's/^tag=//p' | head -n 1)"
     [ "$got" = "$tag" ] && break
     sleep 1
@@ -177,9 +196,9 @@ if [ "$got" != "$tag" ]; then
         sudo -n mv -T "$tmp_link" "$current"
         echo "remote: switched $current back to $prev" >&2
     fi
-    fail "https://$site/VERSION reports tag '${got:-<nothing>}', expected '$tag'. Is the Caddy site for $site serving $current?"
+    fail "https://$site$path_prefix/VERSION reports tag '${got:-<nothing>}', expected '$tag'. Is the Caddy site for $site serving $current at ${path_prefix:-/}?"
 fi
-echo "remote: https://$site/VERSION reports $tag"
+echo "remote: https://$site$path_prefix/VERSION reports $tag"
 
 # Keep the release `current` points at, plus the 3 most recent other releases
 # (by install/use time). At most 4 stay. Never prune current, even when it is
@@ -208,8 +227,8 @@ echo "deploy: copying $(wc -l < "$P/files.txt") files to $HOST:$REMOTE_TMP"
 # Relative source path: works with both MSYS and Windows OpenSSH scp.
 (cd "$LOCAL_TMP" && scp -q -r payload "$HOST:$REMOTE_TMP/")
 
-if ssh "$HOST" "bash '$REMOTE_TMP/payload/remote.sh' '$TAG' '$SITE_HOSTNAME' '$BASE'"; then
-    echo "deploy: OK  $TAG ($SHA) on $HOST, https://$SITE_HOSTNAME/"
+if ssh "$HOST" "bash '$REMOTE_TMP/payload/remote.sh' '$TAG' '$SITE_HOSTNAME' '$BASE' '$BASE_PATH'"; then
+    echo "deploy: OK  $TAG ($SHA) on $HOST, https://$SITE_HOSTNAME$BASE_PATH/"
 else
     die "$TAG ($SHA) on $HOST: see messages above"
 fi
