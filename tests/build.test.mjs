@@ -90,8 +90,6 @@ function loaderScript(html) {
   return m ? m[1] : null;
 }
 
-const rank = a => (a.visibility !== 'public' ? 2 : a.category === 'professional' ? 0 : 1);
-
 test('default build: public cards and placeholders, newest added first', t => {
   const out = tempDir(t);
   buildOk(t, ['--out', out]);
@@ -102,10 +100,8 @@ test('default build: public cards and placeholders, newest added first', t => {
     .sort((x, y) => y.a.added.localeCompare(x.a.added) || y.i - x.i)
     .map(({ a }) => a)
     .filter(a => a.visibility === 'public' || a.status === 'coming-soon')
-    // Public section first (Professional group, then Personal), then the
-    // sign-in section's placeholders. Array.sort is stable, so newest-first
-    // order holds inside each group.
-    .sort((a, b) => rank(a) - rank(b))
+    // Public section first, then the sign-in section's placeholders.
+    .sort((a, b) => (a.visibility === 'public' ? 0 : 1) - (b.visibility === 'public' ? 0 : 1))
     .map(a => ({
       cls: cardClass(a),
       href: a.status === 'coming-soon' ? '#' : a.url,
@@ -203,7 +199,6 @@ test('oaks build: the private tile is only in private/tiles.json', t => {
   assert.deepEqual(tiles.tiles.find(tile => tile.id === SECRET.id), {
     id: SECRET.id, name: SECRET.name, description: SECRET.description, url: SECRET.url,
     repo: SECRET.repo, icon: SECRET.icon, tags: SECRET.tags, status: SECRET.status,
-    category: SECRET.category,
   });
   assert.equal(tiles.tiles.find(tile => tile.id === 'flock-dashboard').url, FLOCK_URL);
   assert.equal(tiles.tiles.find(tile => tile.id === 'parley').url, PARLEY_URL);
@@ -572,38 +567,15 @@ test('schema validation rejects bad entries', async t => {
   });
 });
 
-test('public section groups cards under Professional then Personal', t => {
+test('public section is one grid with no group headings', t => {
   const out = tempDir(t);
   buildOk(t, ['--out', out]);
   const html = read(out, 'index.html');
-  const groups = [...html.matchAll(/<h3 class="group-heading" id="group-([a-z]+)">([^<]*)<\/h3>/g)].map(m => [m[1], m[2]]);
-  assert.deepEqual(groups, [['professional', 'Professional'], ['personal', 'Personal']]);
-  const pro = html.match(/<div class="grid" data-group="professional">([\s\S]*?)<h3/)[1];
-  const proTitles = cardsOf(pro).map(c => c.title);
-  const expected = readApps().apps
-    .filter(a => a.visibility === 'public' && a.category === 'professional').map(a => a.name);
-  assert.deepEqual(proTitles.sort(), expected.sort());
-  assert.ok(proTitles.includes('WODin'));
-});
-
-test('a group with no public cards is left out', t => {
-  const dir = tempDir(t);
-  const out = path.join(dir, 'out');
-  const apps = readApps().apps.map(a => ({ ...a, category: 'personal' }));
-  buildOk(t, ['--out', out, '--apps', writeAppsFixture(dir, apps)]);
-  const html = read(out, 'index.html');
-  assert.ok(!html.includes('id="group-professional"'));
-  assert.ok(html.includes('id="group-personal"'));
-});
-
-test('apps.json: category is required and must be professional or personal', t => {
-  const dir = tempDir(t);
-  const good = readApps().apps.find(a => a.id === 'wodin');
-  for (const bad of [{ ...good, category: 'work' }, (({ category, ...rest }) => rest)(good)]) {
-    const r = runBuild(['--out', path.join(dir, 'out'), '--apps', writeAppsFixture(dir, [bad])]);
-    assert.equal(r.status, 1);
-    assert.match(r.stderr, /category must be "professional" or "personal"/);
-  }
+  assert.ok(!/group-heading|data-group/.test(html), 'no Professional/Personal groups');
+  const pub = html.match(/<h2>🌐 Public<\/h2>\s*<div class="grid">([\s\S]*?)<\/section>/)[1];
+  const titles = cardsOf(pub).map(c => unescapeHtml(c.title));
+  const expected = readApps().apps.filter(a => a.visibility === 'public').map(a => a.name);
+  assert.deepEqual([...titles].sort(), [...expected].sort());
 });
 
 test('--base-path /explore prefixes every site path; the default build stays at the root', t => {

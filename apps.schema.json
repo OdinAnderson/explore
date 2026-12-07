@@ -17,7 +17,7 @@
       "type": "object",
       "required": [
         "id", "name", "description", "url", "repo", "icon",
-        "tags", "status", "visibility", "category", "added", "updated"
+        "tags", "status", "visibility", "added", "updated"
       ],
       "additionalProperties": false,
       "properties": {
@@ -64,10 +64,6 @@
         "visibility": {
           "enum": ["public", "authenticated"],
           "description": "\"authenticated\" with status live/archived makes the tile private: never in the public index.html, only in the oaks build's private/tiles.json behind the sign-in hub. coming-soon entries render publicly as placeholders whatever the visibility. Explore gates the tile, not the linked app."
-        },
-        "category": {
-          "enum": ["professional", "personal"],
-          "description": "Which group the card sits in on the page: Professional (Beach Monkey AI work) or Personal (side projects and experiments)."
         },
         "added": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
         "updated": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }

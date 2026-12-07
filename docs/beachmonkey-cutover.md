@@ -249,7 +249,7 @@ curl -sI 'https://explore-new.odinz.net/x?y=1' | grep -i '^location'            
 In a browser, at https://beachmonkey.ai/explore/:
 
 1. Pawn, Sign in with Microsoft: back on /explore/, name in the pawn, Flock
-   Dashboard and Parley in Private (tagged Personal / Professional).
+   Dashboard and Parley in Private.
 2. Sign out, then the same with Google.
 3. Sign in on https://dash.flock.odinz.net first, then open /explore/ in a new
    tab: the silent check picks the session up.

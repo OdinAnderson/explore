@@ -34,9 +34,6 @@ import { parseArgs } from 'node:util';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const TARGETS = ['azure', 'oaks'];
-// Card groups on the page, in display order.
-const CATEGORIES = ['professional', 'personal'];
-const CATEGORY_LABEL = { professional: 'Professional', personal: 'Personal' };
 
 const REPO_SVG = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>`;
 
@@ -149,7 +146,6 @@ function validate(data) {
     req(Array.isArray(app.tags), `${at}: tags must be an array`);
     req(['live', 'coming-soon', 'archived'].includes(app.status), `${at}: invalid status`);
     req(['public', 'authenticated'].includes(app.visibility), `${at}: invalid visibility`);
-    req(CATEGORIES.includes(app.category), `${at}: category must be "professional" or "personal"`);
     req(/^\d{4}-\d{2}-\d{2}$/.test(app.added ?? ''), `${at}: invalid added date`);
     req(/^\d{4}-\d{2}-\d{2}$/.test(app.updated ?? ''), `${at}: invalid updated date`);
   }
@@ -225,21 +221,6 @@ function renderSection(apps, base = '') {
   return apps.map(app => renderCard(app, base)).join('\n\n');
 }
 
-// The public section: one sub-heading and grid per category, Professional
-// first. A category with no public cards is left out.
-function renderGroupedSection(apps, base = '') {
-  return CATEGORIES
-    .map(cat => ({ cat, cards: apps.filter(a => a.category === cat) }))
-    .filter(g => g.cards.length)
-    .map(g => `    <h3 class="group-heading" id="group-${g.cat}">${CATEGORY_LABEL[g.cat]}</h3>
-    <div class="grid" data-group="${g.cat}">
-
-${renderSection(g.cards, base)}
-
-    </div>`)
-    .join('\n\n');
-}
-
 // The card fields the oaks loader needs. Raw values: the loader renders them
 // with textContent / setAttribute only, never innerHTML.
 function privateTile(app, base = '') {
@@ -252,7 +233,6 @@ function privateTile(app, base = '') {
     icon: { emoji: app.icon.emoji, favicon: app.icon.favicon },
     tags: app.tags,
     status: app.status,
-    category: app.category,
   };
 }
 
@@ -312,7 +292,6 @@ function renderOaksLoader(hasPrivate, base = '') {
     // The site's path prefix ('' at a domain root). Private tiles live under it;
     // the hub's /_sso/* endpoints stay at the domain root.
     var BASE = ${JSON.stringify(base)};
-    var GROUP_LABEL = { professional: 'Professional', personal: 'Personal' };
     var SVGNS = 'http://www.w3.org/2000/svg';
     var PERSON_PATH = 'M5.4 19.2c.4-3.15 3.15-5.4 6.6-5.4s6.2 2.25 6.6 5.4';
     var REPO_PATH = 'M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z';
@@ -617,9 +596,6 @@ function renderOaksLoader(hasPrivate, base = '') {
       c.appendChild(link);
       var foot = el('div', 'card-footer');
       foot.appendChild(el('span', 'tag tag-auth', 'Sign-in required'));
-      if (Object.prototype.hasOwnProperty.call(GROUP_LABEL, t.category)) {
-        foot.appendChild(el('span', 'tag tag-group', GROUP_LABEL[t.category]));
-      }
       if (typeof t.repo === 'string' && /^[^\\/]+\\/[^\\/]+$/.test(t.repo)) {
         var repo = el('a', 'card-repo');
         repo.href = 'https://github.com/' + t.repo.split('/').map(encodeURIComponent).join('/');
@@ -728,7 +704,7 @@ function build(opts) {
   const base = opts.basePath;
   // %BASE% in the shell (manifest link, icons, service worker registration).
   html = html.replaceAll('%BASE%', base);
-  html = html.replace('<!--APPS:PUBLIC-->', () => renderGroupedSection(publicApps, base));
+  html = html.replace('<!--APPS:PUBLIC-->', () => renderSection(publicApps, base));
   html = html.replace('<!--APPS:AUTH-->', () => renderSection(authPlaceholders, base));
   html = html.replace(loaderMarker, () => (oaks ? renderOaksLoader(privateApps.length > 0, base) : ''));
 
