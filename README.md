@@ -38,11 +38,11 @@ Deploying to oaks: `bash deploy/deploy.sh <tag>` (see [docs/oaks.md](docs/oaks.m
 ## Adding an app
 
 1. Host the app wherever it lives (GitHub Pages, its own server, a container, …).
-2. Add an entry to `apps.json`: `id`, `name`, a one-sentence `description`, `url` (`https://…`), `repo` (`owner/repo` or `null`), `icon` (`emoji`, and `favicon: "auto"` to try the site's favicon or `"never"` to keep the emoji; optional `src`, a same-origin `/icons/…` path to a file vendored in `icons/`, shows that image instead of the emoji), `tags`, `status` (`live`, `coming-soon` or `archived`), `visibility` (`public` or `authenticated`), `category` (`professional` or `personal`: which group the card sits in), `added`, `updated`.
+2. Add an entry to `apps.json`: `id`, `name`, a one-sentence `description`, `url` (`https://…`), `repo` (`owner/repo` or `null`), `icon` (`emoji`, and `favicon: "auto"` to try the site's favicon or `"never"` to keep the emoji; optional `src`, a same-origin `/icons/…` path to a file vendored in `icons/`, shows that image instead of the emoji), `tags`, `status` (`live`, `coming-soon` or `archived`), `visibility` (`public` or `authenticated`), `added`, `updated`.
 3. `npm run build` and open `dist/index.html` to check, then commit and open a PR to `main`. CI runs `npm test` on the PR.
 4. Going live: after the merge, tag the release (`vYYYY.MM.DD-N`) and run `bash deploy/deploy.sh <tag>` (see [docs/oaks.md](docs/oaks.md#deploy)). Merging alone does not deploy.
 
-The Public section is grouped: **Professional** (Beach Monkey AI work) first, then **Personal**. Private tiles carry a Professional or Personal tag. Cards are ordered newest first by `added`, in every group and section; the build sorts them, so append new entries to the end of `apps.json` rather than placing them. On a same-day tie, the entry listed later in `apps.json` comes first.
+Cards are ordered newest first by `added`, in every section; the build sorts them, so append new entries to the end of `apps.json` rather than placing them. On a same-day tie, the entry listed later in `apps.json` comes first.
 
 `.github/workflows/_container-template.yml` is an unused copy-me template, not part of how Explore is hosted. It builds an image from `containers/<app>/`, pushes it to ghcr.io and deploys it to Azure Container Apps; to use it for a server-side app, copy it, set `APP_NAME` and `PORT`, and list the app's URL in `apps.json`.
 

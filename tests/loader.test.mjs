@@ -726,7 +726,7 @@ test('loader: with --base-path /explore, tiles come from /explore/private/ and /
   const parley = {
     id: 'parley', name: 'Parley', description: 'Handoff page.',
     url: 'https://github.com/BeachMonkey-AI/parley', repo: 'BeachMonkey-AI/parley',
-    icon: { emoji: '🤝', favicon: 'never' }, tags: [], status: 'live', category: 'professional',
+    icon: { emoji: '🤝', favicon: 'never' }, tags: [], status: 'live',
   };
   const res = await runLoader(js, async url => {
     if (url === '/_sso/me') {
@@ -743,20 +743,7 @@ test('loader: with --base-path /explore, tiles come from /explore/private/ and /
   const shown = privateTiles(res);
   assert.equal(shown.length, 1);
   const tags = shown[0].querySelectorAll('.tag').map(n => n.textContent);
-  assert.deepEqual(tags, ['Sign-in required', 'Professional'], 'private tile carries its group');
+  assert.deepEqual(tags, ['Sign-in required'], 'private tile has no group tag');
   assert.deepEqual(res.errors, []);
 });
 
-test('loader: a tile with no or an unknown category gets no group tag', async t => {
-  const js = loader(t);
-  const tile = {
-    id: 'x', name: 'X', description: 'x', url: 'https://x.example/', repo: null,
-    icon: { emoji: '🧪', favicon: 'never' }, tags: [], status: 'live', category: '<b>odd</b>',
-  };
-  const res = await runLoader(js, async url => (url === '/_sso/me'
-    ? jsonResponse(200, { signed_in: true, email: 'a@example.com', name: 'A B', provider: 'google', csrf: 't' })
-    : jsonResponse(200, { version: 1, tiles: [tile, { ...tile, id: 'y', category: undefined }] })));
-  for (const n of privateTiles(res)) {
-    assert.deepEqual(n.querySelectorAll('.tag').map(x => x.textContent), ['Sign-in required']);
-  }
-});
