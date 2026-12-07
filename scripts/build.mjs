@@ -14,9 +14,17 @@
 //
 // Usage:
 //   node scripts/build.mjs [--target azure|oaks] [--out <dir>] [--apps <file>]
+//                          [--base-path </prefix>]
 //                          [--version-tag <tag>] [--version-commit <sha>]
 // Environment equivalents: EXPLORE_TARGET, EXPLORE_OUT, EXPLORE_APPS,
-//   EXPLORE_VERSION_TAG, EXPLORE_VERSION_COMMIT, EXPLORE_VERSION_BUILT_AT.
+//   EXPLORE_BASE_PATH, EXPLORE_VERSION_TAG, EXPLORE_VERSION_COMMIT,
+//   EXPLORE_VERSION_BUILT_AT.
+//
+// --base-path is the URL path the site is served under: '' (the default) for a
+// domain root, or e.g. '/explore' for https://beachmonkey.ai/explore/. Every
+// site-absolute path the build writes (assets, manifest, service worker,
+// private tiles, icons) is prefixed with it. The sign-in hub's /_sso/*
+// endpoints stay at the domain root.
 // Flags win over environment variables.
 import { readFileSync, writeFileSync, mkdirSync, cpSync, existsSync, rmSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -26,6 +34,9 @@ import { parseArgs } from 'node:util';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const TARGETS = ['azure', 'oaks'];
+// Card groups on the page, in display order.
+const CATEGORIES = ['professional', 'personal'];
+const CATEGORY_LABEL = { professional: 'Professional', personal: 'Personal' };
 
 const REPO_SVG = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>`;
 
@@ -47,6 +58,7 @@ function readOptions(argv, env) {
       apps: { type: 'string' },
       'version-tag': { type: 'string' },
       'version-commit': { type: 'string' },
+      'base-path': { type: 'string' },
     },
     strict: true,
     allowPositionals: false,
@@ -63,8 +75,18 @@ function readOptions(argv, env) {
   if (versionCommit && !/^[0-9a-f]{7,64}$/i.test(versionCommit)) {
     throw new Error(`version commit "${versionCommit}" is not a hex commit id`);
   }
+  let basePath = values['base-path'] ?? env.EXPLORE_BASE_PATH ?? '';
+  if (basePath === '/') basePath = '';
+  basePath = basePath.replace(/\/+$/, '');
+  if (basePath && !/^(\/[A-Za-z0-9._-]+)+$/.test(basePath)) {
+    throw new Error(`base path "${basePath}" must be empty or like /explore (letters, digits, . _ -)`);
+  }
+  if (/(^|\/)\.\.?(\/|$)/.test(basePath)) {
+    throw new Error(`base path "${basePath}" must not contain . or .. segments`);
+  }
   return {
     target,
+    basePath,
     out: path.resolve(values.out ?? env.EXPLORE_OUT ?? path.join(ROOT, 'dist')),
     apps: path.resolve(values.apps ?? env.EXPLORE_APPS ?? path.join(ROOT, 'apps.json')),
     versionTag,
@@ -127,6 +149,7 @@ function validate(data) {
     req(Array.isArray(app.tags), `${at}: tags must be an array`);
     req(['live', 'coming-soon', 'archived'].includes(app.status), `${at}: invalid status`);
     req(['public', 'authenticated'].includes(app.visibility), `${at}: invalid visibility`);
+    req(CATEGORIES.includes(app.category), `${at}: category must be "professional" or "personal"`);
     req(/^\d{4}-\d{2}-\d{2}$/.test(app.added ?? ''), `${at}: invalid added date`);
     req(/^\d{4}-\d{2}-\d{2}$/.test(app.updated ?? ''), `${at}: invalid updated date`);
   }
@@ -149,15 +172,21 @@ function newestFirst(apps) {
     .map(({ app }) => app);
 }
 
+// A site path ('/…', not '//…') gets the base path in front. Anything else
+// (https://…, '#') is returned as is.
+function withBase(base, url) {
+  return typeof url === 'string' && /^\/(?!\/)/.test(url) ? base + url : url;
+}
+
 // ── Render one card ──────────────────────────────────────────────────────────
-function renderCard(app) {
+function renderCard(app, base = '') {
   const comingSoon = app.status === 'coming-soon';
   // Authenticated coming-soon cards are the public placeholder for private
   // tiles. The oaks loader hides .private-placeholder only after those tiles
   // have actually rendered.
   const privatePlaceholder = comingSoon && app.visibility === 'authenticated';
   // A vendored icon.src replaces the emoji and must never be favicon-swapped.
-  const iconSrc = app.icon.src;
+  const iconSrc = app.icon.src ? withBase(base, app.icon.src) : undefined;
   const keepEmoji = app.icon.favicon === 'never' || Boolean(iconSrc);
   const iconInner = iconSrc
     ? `<img class="card-favicon" src="${escapeHtml(iconSrc)}" alt="">`
@@ -169,7 +198,7 @@ function renderCard(app) {
   const appIdAttr = privatePlaceholder ? ` data-app-id="${escapeHtml(app.id)}"` : '';
   const linkAttrs = comingSoon
     ? `href="#" aria-label="Coming soon"`
-    : `href="${escapeHtml(app.url)}" target="_blank" rel="noopener"`;
+    : `href="${escapeHtml(withBase(base, app.url))}" target="_blank" rel="noopener"`;
   const tagClass = app.visibility === 'authenticated' ? 'tag-auth' : 'tag-public';
   const tagLabel = app.visibility === 'authenticated' ? 'Sign-in required' : 'Public';
   const wipTag = comingSoon
@@ -192,22 +221,38 @@ function renderCard(app) {
       </div>`;
 }
 
-function renderSection(apps) {
-  return apps.map(renderCard).join('\n\n');
+function renderSection(apps, base = '') {
+  return apps.map(app => renderCard(app, base)).join('\n\n');
+}
+
+// The public section: one sub-heading and grid per category, Professional
+// first. A category with no public cards is left out.
+function renderGroupedSection(apps, base = '') {
+  return CATEGORIES
+    .map(cat => ({ cat, cards: apps.filter(a => a.category === cat) }))
+    .filter(g => g.cards.length)
+    .map(g => `    <h3 class="group-heading" id="group-${g.cat}">${CATEGORY_LABEL[g.cat]}</h3>
+    <div class="grid" data-group="${g.cat}">
+
+${renderSection(g.cards, base)}
+
+    </div>`)
+    .join('\n\n');
 }
 
 // The card fields the oaks loader needs. Raw values: the loader renders them
 // with textContent / setAttribute only, never innerHTML.
-function privateTile(app) {
+function privateTile(app, base = '') {
   return {
     id: app.id,
     name: app.name,
     description: app.description,
-    url: app.url,
+    url: withBase(base, app.url),
     repo: app.repo,
     icon: { emoji: app.icon.emoji, favicon: app.icon.favicon },
     tags: app.tags,
     status: app.status,
+    category: app.category,
   };
 }
 
@@ -216,7 +261,7 @@ function privateTile(app) {
 // The signed-out face is the hub's person-outline silhouette (head and
 // shoulders). pawn.js, loaded from the hub, only opens and closes the
 // <details data-pawn> this loader renders.
-function renderOaksLoader(hasPrivate) {
+function renderOaksLoader(hasPrivate, base = '') {
   return `  <link rel="stylesheet" href="https://auth.odinz.net/static/pawn.css">
   <style>
     .explore-pawn {
@@ -264,6 +309,10 @@ function renderOaksLoader(hasPrivate) {
   (function () {
     var HAS_PRIVATE = ${hasPrivate ? 'true' : 'false'};
     var HUB = 'https://auth.odinz.net';
+    // The site's path prefix ('' at a domain root). Private tiles live under it;
+    // the hub's /_sso/* endpoints stay at the domain root.
+    var BASE = ${JSON.stringify(base)};
+    var GROUP_LABEL = { professional: 'Professional', personal: 'Personal' };
     var SVGNS = 'http://www.w3.org/2000/svg';
     var PERSON_PATH = 'M5.4 19.2c.4-3.15 3.15-5.4 6.6-5.4s6.2 2.25 6.6 5.4';
     var REPO_PATH = 'M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z';
@@ -568,6 +617,9 @@ function renderOaksLoader(hasPrivate) {
       c.appendChild(link);
       var foot = el('div', 'card-footer');
       foot.appendChild(el('span', 'tag tag-auth', 'Sign-in required'));
+      if (Object.prototype.hasOwnProperty.call(GROUP_LABEL, t.category)) {
+        foot.appendChild(el('span', 'tag tag-group', GROUP_LABEL[t.category]));
+      }
       if (typeof t.repo === 'string' && /^[^\\/]+\\/[^\\/]+$/.test(t.repo)) {
         var repo = el('a', 'card-repo');
         repo.href = 'https://github.com/' + t.repo.split('/').map(encodeURIComponent).join('/');
@@ -623,7 +675,7 @@ function renderOaksLoader(hasPrivate) {
       if (me && me.signed_in === true) {
         applySignedIn(pawn, me);
         if (!HAS_PRIVATE) return;
-        return getJson('/private/tiles.json').then(showTiles);
+        return getJson(BASE + '/private/tiles.json').then(showTiles);
       }
       // HTTP errors and non-JSON become null in getJson. Only a real
       // signed-out answer may hop.
@@ -635,16 +687,18 @@ function renderOaksLoader(hasPrivate) {
 `;
 }
 
-const PRIVATE_INDEX = `<!DOCTYPE html>
+// base is validated in readOptions (letters, digits, . _ - and slashes only),
+// so it is safe in an attribute and a JS string.
+const privateIndex = base => `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="refresh" content="0; url=/" />
+  <meta http-equiv="refresh" content="0; url=${base}/" />
   <title>Signed in</title>
 </head>
 <body>
-  <p>Signed in. <a href="/">Back to explore</a></p>
-  <script>location.replace('/');</script>
+  <p>Signed in. <a href="${base}/">Back to explore</a></p>
+  <script>location.replace('${base}/');</script>
 </body>
 </html>
 `;
@@ -671,9 +725,12 @@ function build(opts) {
   if (!loaderMarker.test(html)) {
     throw new Error('index.html is missing the <!--OAKS:LOADER--> marker line');
   }
-  html = html.replace('<!--APPS:PUBLIC-->', () => renderSection(publicApps));
-  html = html.replace('<!--APPS:AUTH-->', () => renderSection(authPlaceholders));
-  html = html.replace(loaderMarker, () => (oaks ? renderOaksLoader(privateApps.length > 0) : ''));
+  const base = opts.basePath;
+  // %BASE% in the shell (manifest link, icons, service worker registration).
+  html = html.replaceAll('%BASE%', base);
+  html = html.replace('<!--APPS:PUBLIC-->', () => renderGroupedSection(publicApps, base));
+  html = html.replace('<!--APPS:AUTH-->', () => renderSection(authPlaceholders, base));
+  html = html.replace(loaderMarker, () => (oaks ? renderOaksLoader(privateApps.length > 0, base) : ''));
 
   const out = opts.out;
   mkdirSync(out, { recursive: true });
@@ -686,11 +743,13 @@ function build(opts) {
 
   // Static assets. staticwebapp.config.json is Azure's routing file; oaks uses
   // Caddy instead, so it is not shipped there.
-  const assets = oaks ? ['manifest.json'] : ['manifest.json', 'staticwebapp.config.json'];
+  const assets = oaks ? [] : ['staticwebapp.config.json'];
   if (oaks) rmSync(path.join(out, 'staticwebapp.config.json'), { force: true });
   for (const f of assets) {
     cpSync(path.join(ROOT, f), path.join(out, f));
   }
+  const manifestTemplate = readFileSync(path.join(ROOT, 'manifest.json'), 'utf8');
+  writeFileSync(path.join(out, 'manifest.json'), manifestTemplate.replaceAll('%BASE%', base));
   if (existsSync(path.join(ROOT, 'icons'))) {
     cpSync(path.join(ROOT, 'icons'), path.join(out, 'icons'), { recursive: true });
   }
@@ -701,19 +760,26 @@ function build(opts) {
   const hasher = createHash('sha256').update(appsJsonRaw).update('\0').update(template)
     .update('\0').update(swTemplate).update('\0').update(readFileSync(path.join(ROOT, 'manifest.json')));
   if (oaks) hasher.update('\0oaks');
+  if (base) hasher.update('\0base:' + base);
   const hash = hasher.digest('hex').slice(0, 8);
   const swCacheLine = /const CACHE\s*=\s*'[^']*';/;
   if (!swCacheLine.test(swTemplate)) {
     throw new Error("sw.js is missing the expected \"const CACHE = '...'\" line");
   }
-  const sw = swTemplate.replace(swCacheLine, `const CACHE   = 'explore-${hash}';`);
+  const swBaseLine = /const BASE\s*=\s*'[^']*';/;
+  if (!swBaseLine.test(swTemplate)) {
+    throw new Error("sw.js is missing the expected \"const BASE = '...'\" line");
+  }
+  const sw = swTemplate
+    .replace(swCacheLine, `const CACHE   = 'explore-${hash}';`)
+    .replace(swBaseLine, `const BASE    = ${JSON.stringify(base).replace(/"/g, "'")};`);
   writeFileSync(path.join(out, 'sw.js'), sw);
 
   if (oaks) {
     mkdirSync(path.join(out, 'private'), { recursive: true });
     writeFileSync(path.join(out, 'private', 'tiles.json'),
-      JSON.stringify({ version: 1, tiles: privateApps.map(privateTile) }, null, 2) + '\n');
-    writeFileSync(path.join(out, 'private', 'index.html'), PRIVATE_INDEX);
+      JSON.stringify({ version: 1, tiles: privateApps.map(app => privateTile(app, base)) }, null, 2) + '\n');
+    writeFileSync(path.join(out, 'private', 'index.html'), privateIndex(base));
 
     if (opts.versionTag) {
       writeFileSync(path.join(out, 'VERSION'),
@@ -725,7 +791,7 @@ function build(opts) {
 
   const relOut = path.relative(process.cwd(), out);
   const shown = !relOut ? '.' : (relOut.startsWith('..') || path.isAbsolute(relOut) ? out : relOut);
-  console.log(`Built ${shown}/ (target ${opts.target}) — ${publicApps.length} public app(s), `
+  console.log(`Built ${shown}/ (target ${opts.target}${base ? `, base ${base}` : ''}) — ${publicApps.length} public app(s), `
     + `${authPlaceholders.length} sign-in placeholder(s), `
     + `${oaks ? `${privateApps.length} private` : `${privateApps.length} private omitted`}, cache explore-${hash}`
     + (oaks && opts.versionTag ? `, VERSION ${opts.versionTag}` : ''));

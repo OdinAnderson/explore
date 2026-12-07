@@ -1,9 +1,13 @@
 # Hosting explore on oaks
 
-Explore is live on Odin's server **oaks** at **explore.odinz.net**, served by
-Caddy. **explore-new.odinz.net** is an alias of the same site. Private tiles sit
-behind the sign-in hub at **auth.odinz.net**. Sign in once at the hub; Explore
-checks the hub silently.
+Explore is served by Caddy on Odin's server **oaks**. It is moving from
+**explore.odinz.net** (alias **explore-new.odinz.net**, files in `/opt/explore`)
+to **beachmonkey.ai/explore** (files in `/opt/explore-bm`, built with
+`--base-path /explore`). The steps, Caddy blocks and checks are in
+[beachmonkey-cutover.md](beachmonkey-cutover.md). Below, `<base>` is the base path
+(`/explore` on beachmonkey.ai, empty on the old site). Private tiles sit behind
+the sign-in hub at **auth.odinz.net**. Sign in once at the hub; Explore checks the
+hub silently.
 
 It is deployed by hand with `deploy/deploy.sh` (see [Deploy](#deploy)). The
 GitHub Actions CI workflow only runs `npm test`; it does not deploy.
@@ -30,11 +34,19 @@ Options (flags win over environment variables):
 | `--target azure\|oaks` | `EXPLORE_TARGET` | `azure` |
 | `--out <dir>` | `EXPLORE_OUT` | `dist/` |
 | `--apps <file>` | `EXPLORE_APPS` | `apps.json` |
+| `--base-path </prefix>` | `EXPLORE_BASE_PATH` | empty (domain root) |
 | `--version-tag <tag>` | `EXPLORE_VERSION_TAG` | none (no `VERSION`) |
 | `--version-commit <sha>` | `EXPLORE_VERSION_COMMIT` | `unknown` |
 | | `EXPLORE_VERSION_BUILT_AT` | the current UTC time |
 
 `VERSION` is three lines: `tag=…`, `commit=…`, `built_at=…`.
+
+`--base-path` prefixes every site path the build writes: the manifest link and
+icons in `index.html`, `manifest.json`'s `start_url`, `scope` and icons, the
+service worker's registration, shell list and network-only rules, card `icon.src`
+and site-path URLs, `private/tiles.json`'s fetch and `private/index.html`'s
+redirect. The hub's `/_sso/*` endpoints stay at the domain root, so Caddy proxies
+`/_sso/*` on beachmonkey.ai just as on explore.odinz.net.
 
 Every build removes `private/` and `VERSION` from the output dir before
 writing, so a default build into a dir that once held an oaks build leaves no
@@ -167,7 +179,7 @@ pawn.
 
 ## Caddy expectations
 
-The site block for `explore-new.odinz.net` lives under `/etc/caddy` (the deploy
+The site block (`beachmonkey.ai`; `explore-new.odinz.net` for the old site) lives under `/etc/caddy` (the deploy
 script checks for it). It must:
 
 - answer `/healthz` with `ok` itself;
@@ -181,17 +193,23 @@ script checks for it). It must:
   required for the silent check: the browser goes to
   `https://auth.odinz.net/login?silent=1&rd=<this page>`, and the hub either
   returns through `/_sso/callback` or straight back with `sso=none`;
+(On beachmonkey.ai these paths are under `/explore`, except `/_sso/*`; see
+[beachmonkey-cutover.md](beachmonkey-cutover.md#3-caddy-add-the-beachmonkeyai-site).)
+
 - protect `/private/*` with `forward_auth` to the hub: a signed-out navigation
   gets a 302 to `https://auth.odinz.net/login?rd=<this URL>`, a signed-out
   fetch (`Accept: application/json`) gets 401, signed in but not allowed gets
   403;
-- serve `/opt/explore/current` with `file_server`, publicly.
+- serve `<deploy dir>/current` (`/opt/explore-bm`, or `/opt/explore` for the old site) with `file_server`, publicly.
 
 ## Layout on oaks
 
+`/opt/explore-bm` (beachmonkey.ai/explore, deploy.sh's default) and the old
+`/opt/explore` (explore.odinz.net) have the same layout:
+
 ```
-/opt/explore/
-  current -> /opt/explore/releases/<tag>    symlink, switched atomically
+/opt/explore-bm/
+  current -> /opt/explore-bm/releases/<tag> symlink, switched atomically
   releases/<tag>/                           one dir per release, root:root 755/644
     index.html  sw.js  manifest.json  icons/  private/  VERSION
   manifests/<tag>.SHA256SUMS                checksums, outside the served tree
@@ -232,8 +250,11 @@ bash deploy/deploy.sh v2026.11.18-1
      even when it is older than those three.
 
 No service is restarted: the site is static. Running it again with the same tag
-is safe. `EXPLORE_HOSTNAME` overrides the hostname that is checked (default
-`explore-new.odinz.net`).
+is safe. `EXPLORE_HOSTNAME` (default `beachmonkey.ai`) and `EXPLORE_BASE_PATH`
+(default `/explore`) set what is built and checked
+(`https://$EXPLORE_HOSTNAME$EXPLORE_BASE_PATH/VERSION`); `EXPLORE_DEPLOY_DIR`
+(default `/opt/explore-bm`) sets where it installs. For the old root-path site:
+`EXPLORE_DEPLOY_DIR=/opt/explore EXPLORE_HOSTNAME=explore-new.odinz.net EXPLORE_BASE_PATH= bash deploy/deploy.sh <tag>`.
 
 ### Rollback
 

@@ -49,11 +49,14 @@ test('deploy.sh rejects a missing or unsafe tag before doing anything', { skip: 
 test('deploy.sh keeps the documented contract', () => {
   const src = readFileSync(path.join(ROOT, SCRIPT), 'utf8');
   assert.match(src, /HOST="\$\{EXPLORE_DEPLOY_HOST:-oaks\}"/);
-  assert.match(src, /EXPLORE_HOSTNAME:-explore-new\.odinz\.net/);
+  assert.match(src, /EXPLORE_HOSTNAME:-beachmonkey\.ai/);
+  assert.match(src, /BASE_PATH="\$\{EXPLORE_BASE_PATH-\/explore\}"/);
+  assert.match(src, /BASE="\$\{EXPLORE_DEPLOY_DIR:-\/opt\/explore-bm\}"/);
+  assert.match(src, /EXPLORE_BASE_PATH="\$BASE_PATH" node scripts\/build\.mjs/);
   assert.match(src, /EXPLORE_TARGET=oaks/);
   assert.match(src, /git -c core\.autocrlf=false -c core\.eol=lf archive/);
   assert.match(src, /sudo -n true 2>\/dev\/null \|\| fail "sudo needs a password/);
-  assert.match(src, /--resolve "\$site:443:127\.0\.0\.1" "https:\/\/\$site\/VERSION"/);
+  assert.match(src, /--resolve "\$site:443:127\.0\.0\.1" "https:\/\/\$site\$path_prefix\/VERSION"/);
   assert.match(src, /mv -T "\$tmp_link" "\$current"/);
   assert.match(src, /no Caddy site block for \$site/);
   assert.ok(!/systemctl/.test(src), 'static site: no service restarts');
@@ -297,5 +300,25 @@ test('prune keeps current plus the 3 most recent other releases', { skip: !BASH 
       manifests.push(`${rel.name}.SHA256SUMS`);
     }
     assert.deepEqual(sorted(g.manifests), sorted(manifests), `${c.id} manifests`);
+  }
+});
+
+test('deploy.sh rejects an unsafe EXPLORE_DEPLOY_DIR before doing anything', { skip: !BASH && 'bash not available' }, () => {
+  for (const bad of ['/', '/etc/explore', 'opt/x', '/opt/x y', '/opt/../etc', '/opt/x/', '/opt/$(id)']) {
+    const r = spawnSync(BASH, [SCRIPT, 'v1'], {
+      cwd: ROOT, encoding: 'utf8', env: { ...process.env, EXPLORE_DEPLOY_DIR: bad },
+    });
+    assert.equal(r.status, 1, `rejects ${JSON.stringify(bad)}`);
+    assert.match(r.stderr, /EXPLORE_DEPLOY_DIR/);
+  }
+});
+
+test('deploy.sh rejects an unsafe EXPLORE_BASE_PATH before doing anything', { skip: !BASH && 'bash not available' }, () => {
+  for (const bad of ['explore', '/x y', '/x/', '//e', '/a/../b', '/$(id)', "/a'b"]) {
+    const r = spawnSync(BASH, [SCRIPT, 'v1'], {
+      cwd: ROOT, encoding: 'utf8', env: { ...process.env, EXPLORE_BASE_PATH: bad },
+    });
+    assert.equal(r.status, 1, `rejects ${JSON.stringify(bad)}`);
+    assert.match(r.stderr, /EXPLORE_BASE_PATH/);
   }
 });

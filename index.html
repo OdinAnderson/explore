@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>explore.odinz.net</title>
+  <title>Explore · beachmonkey.ai</title>
   <meta name="description" content="Build · Break · Repeat — AI experiments by odinz" />
   <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="explore" />
-  <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" href="/icons/icon-192.png" type="image/png" />
-  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="manifest" href="%BASE%/manifest.json" />
+  <link rel="icon" href="%BASE%/icons/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="%BASE%/icons/icon-192.png" />
   <style>
     :root {
       --bg: #0d0d0f;
@@ -267,6 +267,18 @@
 
     .coming-soon .card-link { pointer-events: none; cursor: default; }
 
+    .group-heading {
+      margin: 1.6rem 0 0.8rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .group-heading:first-of-type { margin-top: 0.4rem; }
+
+    .tag-group { color: var(--muted); }
+
     footer {
       max-width: 860px;
       margin: 4rem auto 0;
@@ -297,13 +309,11 @@
   <div class="page-body">
 
   <!-- ===================== PUBLIC APPS ===================== -->
-  <section>
+  <section class="public-apps">
     <h2>🌐 Public</h2>
-    <div class="grid">
 
 <!--APPS:PUBLIC-->
 
-    </div>
   </section>
 
   <!-- ===================== AUTHENTICATED APPS ===================== -->
@@ -317,7 +327,7 @@
   </section>
 
   <footer>
-    <p>explore.odinz.net &mdash; <a href="https://github.com/OdinAnderson/explore" target="_blank" rel="noopener">github.com/OdinAnderson/explore</a></p>
+    <p><a href="https://beachmonkey.ai/">beachmonkey.ai</a>/explore &mdash; <a href="https://github.com/OdinAnderson/explore" target="_blank" rel="noopener">github.com/OdinAnderson/explore</a></p>
   </footer>
 
   </div><!-- /page-body -->
@@ -416,7 +426,7 @@
   <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js')
+      navigator.serviceWorker.register('%BASE%/sw.js')
         .catch(err => console.warn('SW registration failed:', err));
     });
   }

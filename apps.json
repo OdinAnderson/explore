@@ -12,6 +12,7 @@
       "tags": ["research", "ai"],
       "status": "live",
       "visibility": "public",
+      "category": "personal",
       "added": "2026-04-05",
       "updated": "2026-06-30"
     },
@@ -25,6 +26,7 @@
       "tags": ["telegram", "storytelling"],
       "status": "live",
       "visibility": "public",
+      "category": "personal",
       "added": "2026-05-15",
       "updated": "2026-05-15"
     },
@@ -38,6 +40,7 @@
       "tags": ["simulation", "physics"],
       "status": "live",
       "visibility": "public",
+      "category": "personal",
       "added": "2026-04-05",
       "updated": "2026-05-06"
     },
@@ -51,6 +54,7 @@
       "tags": ["physics", "space", "simulation", "fermi-paradox"],
       "status": "live",
       "visibility": "public",
+      "category": "personal",
       "added": "2026-09-04",
       "updated": "2026-09-04"
     },
@@ -64,6 +68,7 @@
       "tags": ["space", "tracker"],
       "status": "live",
       "visibility": "public",
+      "category": "personal",
       "added": "2026-12-06",
       "updated": "2026-12-06"
     },
@@ -77,6 +82,7 @@
       "tags": ["finance", "modeling"],
       "status": "live",
       "visibility": "public",
+      "category": "personal",
       "added": "2026-05-05",
       "updated": "2026-06-03"
     },
@@ -90,6 +96,7 @@
       "tags": ["fitness", "workout"],
       "status": "live",
       "visibility": "public",
+      "category": "professional",
       "added": "2026-11-18",
       "updated": "2026-11-18"
     },
@@ -103,6 +110,7 @@
       "tags": [],
       "status": "coming-soon",
       "visibility": "authenticated",
+      "category": "personal",
       "added": "2026-04-05",
       "updated": "2026-11-18"
     },
@@ -116,6 +124,7 @@
       "tags": ["dashboard"],
       "status": "live",
       "visibility": "authenticated",
+      "category": "personal",
       "added": "2026-11-18",
       "updated": "2026-11-18"
     },
@@ -129,6 +138,7 @@
       "tags": ["handoff"],
       "status": "live",
       "visibility": "authenticated",
+      "category": "professional",
       "added": "2026-11-18",
       "updated": "2026-11-18"
     }

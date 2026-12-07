@@ -1,28 +1,38 @@
-/* explore.odinz.net — Service Worker
+/* Explore (beachmonkey.ai/explore) — Service Worker
  *
  * Strategy:
  *   Landing page + shell assets → Cache-first, refresh in background (stale-while-revalidate)
- *   Private + sign-in paths      → Network-only, never cached (/private/*, /_sso/*, /healthz, /VERSION)
+ *   Private + sign-in paths      → Network-only, never cached (<base>/private/*, /_sso/*, <base>/_sso/*,
+ *                                  <base>/healthz, <base>/VERSION)
  *   Experiment pages (/apps/*)  → Network-first, fall back to cache
  *   Everything else              → Network-first, fall back to cache
  *   Offline                      → Serve cached landing page if available
  */
 
 const CACHE   = 'explore-v2';
+// The site's path prefix, '' at a domain root or e.g. '/explore'. The build sets it.
+const BASE    = '';
 const SHELL   = [
-  '/',
-  '/manifest.json',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/wodin.svg',
+  BASE + '/',
+  BASE + '/manifest.json',
+  BASE + '/icons/icon-192.png',
+  BASE + '/icons/icon-512.png',
+  BASE + '/icons/wodin.svg',
 ];
 
 // Never served from or written to a cache: private tiles sit behind the sign-in
-// hub, and sign-in state must always come from the network.
+// hub, and sign-in state must always come from the network. The hub's /_sso/*
+// endpoints sit at the domain root, whatever the base path.
 function isNetworkOnly(pathname) {
-  return pathname === '/private' || pathname.startsWith('/private/')
-      || pathname === '/_sso' || pathname.startsWith('/_sso/')
-      || pathname === '/healthz' || pathname === '/VERSION';
+  if (pathname === '/_sso' || pathname.startsWith('/_sso/')) return true;
+  let p = pathname;
+  if (BASE) {
+    if (p !== BASE && !p.startsWith(BASE + '/')) return false;
+    p = p.slice(BASE.length) || '/';
+  }
+  return p === '/private' || p.startsWith('/private/')
+      || p === '/_sso' || p.startsWith('/_sso/')
+      || p === '/healthz' || p === '/VERSION';
 }
 
 // ── Install: pre-cache the shell ──────────────────────────────────────────────
@@ -59,7 +69,7 @@ self.addEventListener('fetch', event => {
   if (isNetworkOnly(url.pathname)) return;
 
   // Shell / landing page → stale-while-revalidate
-  if (url.pathname === '/' || SHELL.includes(url.pathname)) {
+  if (url.pathname === BASE + '/' || SHELL.includes(url.pathname)) {
     event.respondWith(staleWhileRevalidate(request));
     return;
   }
@@ -92,7 +102,7 @@ async function networkFirst(request) {
 }
 
 function offlineFallback() {
-  return caches.match('/').then(r => r ?? new Response(
+  return caches.match(BASE + '/').then(r => r ?? new Response(
     '<html><body style="background:#000;color:#e040a0;font-family:monospace;text-align:center;padding:4rem">'
     + '<h1 style="font-size:2rem">explore</h1>'
     + '<p style="margin-top:1rem;letter-spacing:.2em;text-transform:uppercase">You\'re offline</p>'
