@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Explore · beachmonkey.ai</title>
   <meta name="description" content="Build · Break · Repeat — AI experiments by odinz" />
-  <meta name="theme-color" content="#000000" />
+  <meta name="theme-color" content="#03030D" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -13,82 +13,220 @@
   <link rel="manifest" href="%BASE%/manifest.json" />
   <link rel="icon" href="%BASE%/icons/icon-192.png" type="image/png" />
   <link rel="apple-touch-icon" href="%BASE%/icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Orbitron:wght@500;700&display=swap" rel="stylesheet" />
   <style>
+    /* Tokens and patterns from the beachmonkey.ai homepage preview (/pre/). */
     :root {
-      --bg: #0d0d0f;
-      --surface: #16161a;
-      --border: #2a2a35;
-      --accent: #7c6af7;
-      --accent-dim: #4e3fc8;
-      --text: #e8e8f0;
-      --muted: #7878a0;
-      --tag-public-bg: #0f2a1a;
-      --tag-public: #4ade80;
-      --tag-auth-bg: #2a1f0f;
-      --tag-auth: #fbbf24;
-      --radius: 12px;
+      --void: #03030D;
+      --deep: #0A0B1E;
+      --violet: #7C5CFF;
+      --violet-h: #9B84FF;
+      --btn: #6A4BF0;
+      --teal: #5EEAD4;
+      --limb: #E0E4EB;
+      --rim: #5B8FA5;
+      --ink: #F3F5FF;
+      --muted: #C9CFE8;
+      --amber: #F0A81F;
+      --line: rgba(224,228,235,.14);
+      --max: 1160px;
+      --f-head: "Orbitron", system-ui, sans-serif;
+      --f-body: "Exo 2", system-ui, sans-serif;
+      --f-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      /* Older names, still used by the oaks build's sign-in styles. */
+      --text: var(--ink);
+      --accent: var(--violet);
+      --accent-dim: var(--btn);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
+    html { scroll-behavior: smooth; }
+
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
+      font-family: var(--f-body);
+      font-size: 1.0625rem;
+      line-height: 1.65;
+      background: var(--void);
+      color: var(--ink);
       min-height: 100vh;
-      padding: 0 0 4rem;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
     }
 
-    /* ── Hero header ── */
-    .hero {
-      background: #000;
-      text-align: center;
-      padding: 3rem 0 0;          /* no side padding — pre is inline-block & centered */
-      overflow-x: auto;           /* safety net if viewport is very narrow */
+    a { color: var(--teal); text-underline-offset: 3px; }
+    a:hover { color: var(--ink); }
+    :focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; border-radius: 4px; }
+
+    .skip { position: absolute; left: -999px; top: 8px; background: var(--ink); color: var(--void); padding: .5rem 1rem; z-index: 100; border-radius: 6px; }
+    .skip:focus { left: 8px; }
+
+    .wrap { width: min(var(--max), 100% - 3rem); margin-inline: auto; }
+
+    .eyebrow {
+      font-family: var(--f-mono);
+      font-size: .78rem;
+      letter-spacing: .24em;
+      text-transform: uppercase;
+      color: var(--teal);
+      margin: 0 0 1rem;
+    }
+
+    /* ── Drifting star dust (decorative) ── */
+    .stars {
+      position: fixed; inset: -50% -50%; z-index: 0; pointer-events: none; opacity: .55;
+      background-image:
+        radial-gradient(1.2px 1.2px at 20px 30px, #fff, transparent 60%),
+        radial-gradient(1px 1px at 90px 140px, #cfd6ff, transparent 60%),
+        radial-gradient(1.4px 1.4px at 180px 70px, #fff, transparent 60%),
+        radial-gradient(1px 1px at 250px 210px, #b9a8ff, transparent 60%),
+        radial-gradient(1px 1px at 330px 120px, #9ff3e6, transparent 60%),
+        radial-gradient(1.2px 1.2px at 60px 260px, #fff, transparent 60%),
+        radial-gradient(1px 1px at 300px 300px, #fff, transparent 60%);
+      background-size: 380px 340px;
+      animation: drift 240s linear infinite;
+    }
+    @keyframes drift { to { transform: translate3d(-380px, -340px, 0); } }
+
+    .nav, .hero, .manifesto, .page-body { position: relative; z-index: 1; }
+
+    /* ── Header: logo + wordmark back to beachmonkey.ai ── */
+    .nav { padding: 1.4rem 0; }
+    .nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .brand { display: flex; align-items: center; gap: .8rem; text-decoration: none; color: var(--ink); }
+    .brand:hover { color: var(--ink); }
+    .brand svg { width: 51px; height: 51px; flex: none; overflow: visible; }
+    /* rings wobble slowly, each on its own rhythm so they never move in lock-step */
+    .brand .ring { transform-box: view-box; transform-origin: 32px 32px; }
+    .brand .ring-a { transform: rotate(-28deg); animation: wobble-a 6s ease-in-out infinite; }
+    .brand .ring-b { transform: rotate(28deg); animation: wobble-b 8s ease-in-out infinite; }
+    @keyframes wobble-a {
+      0%, 100% { transform: rotate(-28deg) scaleY(1); }
+      25% { transform: rotate(-20deg) scaleY(.8); }
+      50% { transform: rotate(-31deg) scaleY(1.12); }
+      75% { transform: rotate(-24deg) scaleY(.92); }
+    }
+    @keyframes wobble-b {
+      0%, 100% { transform: rotate(28deg) scaleY(1); }
+      30% { transform: rotate(35deg) scaleY(1.1); }
+      60% { transform: rotate(22deg) scaleY(.82); }
+      80% { transform: rotate(30deg) scaleY(.95); }
+    }
+    .brand b { display: block; font-family: var(--f-head); font-weight: 700; font-size: 1.02rem; letter-spacing: .14em; line-height: 1.1; }
+    .brand small { display: block; font-family: var(--f-mono); font-size: .62rem; letter-spacing: .34em; color: var(--teal); margin-top: .2rem; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .stars, .brand .ring { animation: none; }
+      html { scroll-behavior: auto; }
+    }
+
+    /* ── Hero: ASCII banner + subtitle ── */
+    .hero { padding: 2rem 0 0; }
+    .hero .wrap { padding-bottom: 3rem; }
+
+    .hero-banner {
+      overflow-x: auto;           /* safety net if the viewport is very narrow */
       -webkit-overflow-scrolling: touch;
     }
 
     .hero-ascii {
-      font-family: 'Consolas', 'Lucida Console', 'Courier New', monospace;
-      /* scales so 67-char art always fits: 95vw ÷ 67 chars ÷ ~0.60 char-width ratio */
-      font-size: clamp(7px, 2.36vw, 24px);
+      font-family: var(--f-mono);
+      /* 67-character art, ~0.6em per character: fit the content width, cap at 22px */
+      font-size: clamp(6px, calc((100vw - 3rem) / 41), 22px);
       line-height: 1.2;
       white-space: pre;
       display: inline-block;
       text-align: left;
-      margin: 0 auto;
     }
 
     .hero-subtitle {
-      margin-top: 0.6rem;
-      font-family: 'Courier New', 'Courier', monospace;
-      font-size: clamp(0.55rem, 1.5vw, 0.82rem);
-      letter-spacing: 0.15em;
-      color: #e040a0;
+      margin: 1.4rem 0 2rem;
+      font-family: var(--f-mono);
+      font-size: clamp(.72rem, 1.4vw, .9rem);
+      letter-spacing: .24em;
       text-transform: uppercase;
-      padding-bottom: 1.8rem;
+      color: var(--teal);
     }
 
-    /* rainbow rule */
+    /* thin limb-light line */
     .hero-rule {
-      height: 3px;
+      height: 1px;
       border: none;
-      background: linear-gradient(
-        to right,
-        #00d4ff, #ffe600, #ffe600, #aa00ff, #ff0088, #ff4545
-      );
+      background: linear-gradient(90deg, transparent, var(--rim), var(--limb), var(--rim), transparent);
+      opacity: .7;
     }
 
-    .page-body {
-      padding: 2.5rem 1rem 0;
+    /* ── Pill buttons ── */
+    .btns { display: flex; flex-wrap: wrap; gap: 1rem; }
+    .btn {
+      display: inline-block;
+      font-family: var(--f-mono);
+      font-weight: 500;
+      font-size: .9rem;
+      letter-spacing: .03em;
+      text-decoration: none;
+      padding: .85rem 1.5rem;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      transition: transform .2s, background .2s, border-color .2s;
+    }
+    .btn.primary { background: var(--btn); color: #fff; box-shadow: 0 0 34px rgba(124,92,255,.38); }
+    .btn.primary:hover { background: var(--violet); color: #fff; transform: translateY(-1px); }
+    .btn.ghost { background: rgba(3,3,13,.35); color: var(--ink); border-color: rgba(224,228,235,.5); }
+    .btn.ghost:hover { border-color: var(--teal); color: var(--teal); }
+
+    /* ── Manifesto ── */
+    .manifesto {
+      padding: clamp(4.5rem, 10vw, 8rem) 0;
+      background: var(--deep);
+      border-bottom: 1px solid var(--line);
+    }
+    .manifesto h2 {
+      font-family: var(--f-head);
+      font-weight: 700;
+      font-size: clamp(2rem, 5.2vw, 3.9rem);
+      line-height: 1.12;
+      letter-spacing: .01em;
+      margin: 0 0 2.4rem;
+      max-width: 16em;
+    }
+    .manifesto h2 .accent { color: var(--violet-h); }
+    .manifesto .statement {
+      font-size: clamp(1.3rem, 2.6vw, 1.95rem);
+      line-height: 1.5;
+      color: var(--ink);
+      margin: 0 0 2.6rem;
+      max-width: 44rem;
+    }
+    .manifesto .closer {
+      font-family: var(--f-mono);
+      font-size: clamp(.95rem, 1.6vw, 1.25rem);
+      letter-spacing: .06em;
+      color: var(--teal);
+      margin: 0;
+    }
+
+    /* ── Builds ── */
+    .page-body { padding: clamp(3.5rem, 7vw, 5.5rem) 0 3rem; }
+
+    .page-body section { margin: 0 0 3.5rem; }
+
+    .page-body section h2 {
+      font-family: var(--f-mono);
+      font-size: .78rem;
+      font-weight: 500;
+      letter-spacing: .24em;
+      text-transform: uppercase;
+      color: var(--teal);
+      margin: 0 0 1.2rem;
     }
 
     .grid {
-      max-width: 860px;
-      margin: 0 auto;
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-      gap: 1rem;
+      gap: 1.4rem;
     }
 
     /* on narrow phones, allow single-column even below 260px */
@@ -96,67 +234,38 @@
       .grid { grid-template-columns: 1fr; }
     }
 
-    .section-label {
-      max-width: 860px;
-      margin: 0 auto 0.75rem;
-      font-size: 0.75rem;
-      font-weight: 600;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-
-    .section-label + .grid {
-      margin-top: 0;
-    }
-
-    section {
-      max-width: 860px;
-      margin: 0 auto 2.5rem;
-    }
-
-    section h2 {
-      font-size: 0.75rem;
-      font-weight: 600;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 0.75rem;
-    }
-
     .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 1.25rem 1.4rem;
+      background: linear-gradient(180deg, rgba(20,26,56,.62), rgba(10,11,30,.62));
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 1.5rem 1.5rem 1.3rem;
       color: inherit;
       display: flex;
       flex-direction: column;
-      gap: 0.5rem;
-      transition: border-color 0.18s, box-shadow 0.18s, transform 0.12s;
+      gap: .55rem;
       position: relative;
-      overflow: hidden;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      transition: border-color .2s, box-shadow .2s, transform .15s;
     }
 
+    /* thin rim-light line across the top edge */
     .card::before {
       content: '';
       position: absolute;
-      inset: 0;
-      border-radius: var(--radius);
-      background: linear-gradient(135deg, var(--accent) 0%, transparent 60%);
-      opacity: 0;
-      transition: opacity 0.2s;
+      left: 1.5rem;
+      right: 1.5rem;
+      top: -1px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--rim), var(--limb), var(--rim), transparent);
+      opacity: .7;
       pointer-events: none;
     }
 
     .card:hover {
-      border-color: var(--accent-dim);
-      box-shadow: 0 0 0 1px var(--accent-dim), 0 4px 24px rgba(124,106,247,0.15);
+      border-color: rgba(155,132,255,.45);
+      box-shadow: 0 8px 34px rgba(124,92,255,.18);
       transform: translateY(-2px);
-    }
-
-    .card:hover::before {
-      opacity: 0.04;
     }
 
     /* Primary card link — covers the whole card via a stretched ::after */
@@ -171,6 +280,7 @@
       position: absolute;
       inset: 0;
       z-index: 1;
+      border-radius: 14px;
     }
 
     /* Repo link sits above the stretched overlay */
@@ -179,28 +289,28 @@
       z-index: 2;
       display: inline-flex;
       align-items: center;
-      gap: 0.3em;
+      gap: .35em;
       color: var(--muted);
       text-decoration: none;
-      font-size: 0.7rem;
-      font-weight: 600;
-      letter-spacing: 0.06em;
+      font-family: var(--f-mono);
+      font-size: .68rem;
+      font-weight: 500;
+      letter-spacing: .1em;
       text-transform: uppercase;
-      padding: 0.2em 0.5em;
-      border-radius: 4px;
-      border: 1px solid var(--border);
-      transition: color 0.18s, border-color 0.18s, background 0.18s;
+      padding: .2em .65em;
+      border-radius: 999px;
+      border: 1px solid rgba(224,228,235,.3);
+      transition: color .2s, border-color .2s;
     }
 
     .card-repo:hover {
-      color: var(--accent);
-      border-color: var(--accent-dim);
-      background: rgba(124,106,247,0.08);
+      color: var(--teal);
+      border-color: var(--teal);
     }
 
     .card-repo svg {
-      width: 0.9em;
-      height: 0.9em;
+      width: .95em;
+      height: .95em;
       fill: currentColor;
     }
 
@@ -212,6 +322,7 @@
       justify-content: center;
       width: 1.6em;
       height: 1.6em;
+      margin-bottom: .2rem;
     }
 
     .card-favicon {
@@ -222,79 +333,126 @@
     }
 
     .card-title {
+      font-family: var(--f-head);
       font-size: 1rem;
-      font-weight: 600;
-      color: var(--text);
+      font-weight: 700;
+      letter-spacing: .04em;
+      line-height: 1.3;
+      color: var(--ink);
     }
 
     .card-desc {
-      font-size: 0.83rem;
+      font-size: .95rem;
       color: var(--muted);
-      line-height: 1.5;
+      line-height: 1.55;
     }
 
     .card-footer {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
-      margin-top: 0.25rem;
+      flex-wrap: wrap;
+      gap: .5rem;
+      margin-top: auto;
+      padding-top: .5rem;
     }
 
     .tag {
-      font-size: 0.68rem;
-      font-weight: 600;
-      letter-spacing: 0.06em;
+      font-family: var(--f-mono);
+      font-size: .66rem;
+      font-weight: 500;
+      letter-spacing: .1em;
       text-transform: uppercase;
-      padding: 0.2em 0.55em;
-      border-radius: 4px;
+      padding: .2em .65em;
+      border-radius: 999px;
+      border: 1px solid transparent;
     }
 
-    .tag-public  { background: var(--tag-public-bg);  color: var(--tag-public); }
-    .tag-auth    { background: var(--tag-auth-bg);    color: var(--tag-auth);  }
-    .tag-wip     { background: #1a1a2a; color: #6060a0; }
+    .tag-public { color: var(--teal);  background: rgba(94,234,212,.1);  border-color: rgba(94,234,212,.4); }
+    .tag-auth   { color: var(--amber); background: rgba(240,168,31,.1);  border-color: rgba(240,168,31,.45); }
+    .tag-wip    { color: var(--muted); background: rgba(224,228,235,.06); border-color: var(--line); }
 
     .card-arrow {
       margin-left: auto;
       color: var(--muted);
       font-size: 1rem;
-      transition: color 0.18s, transform 0.18s;
+      transition: color .2s, transform .2s;
     }
 
     .card:hover .card-arrow {
-      color: var(--accent);
+      color: var(--teal);
       transform: translateX(3px);
     }
 
     .coming-soon .card-link { pointer-events: none; cursor: default; }
 
+    .coming-soon {
+      opacity: .45;
+      pointer-events: none;
+      cursor: default;
+    }
+
     footer {
-      max-width: 860px;
-      margin: 4rem auto 0;
-      text-align: center;
+      margin-top: 4rem;
+      padding-top: 2.2rem;
+      border-top: 1px solid var(--line);
+      font-family: var(--f-mono);
+      font-size: .78rem;
       color: var(--muted);
-      font-size: 0.78rem;
     }
 
     footer a { color: var(--muted); text-decoration: none; }
-    footer a:hover { color: var(--accent); }
+    footer a:hover { color: var(--teal); }
 
-    .coming-soon {
-      opacity: 0.45;
-      pointer-events: none;
-      cursor: default;
+    @media (max-width: 720px) {
+      .wrap { width: min(var(--max), 100% - 2.4rem); }
+      .brand b { font-size: .9rem; }
+      .eyebrow, .hero-subtitle, .page-body section h2 { letter-spacing: .14em; font-size: .72rem; }
+      .hero-ascii { font-size: clamp(6px, calc((100vw - 2.4rem) / 41), 22px); }
     }
   </style>
 </head>
 <body>
 
+  <a class="skip" href="#builds">Skip to the builds</a>
+  <div class="stars" aria-hidden="true"></div>
+
+  <!-- ── Header ── -->
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="https://beachmonkey.ai/" aria-label="Odin Anderson, Beach Monkey — home">
+        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><g stroke-width="3"><ellipse class="ring ring-a" cx="32" cy="32" rx="26" ry="10" stroke="#5EEAD4"/><ellipse class="ring ring-b" cx="32" cy="32" rx="26" ry="10" stroke="#9B84FF"/></g><circle cx="32" cy="32" r="5" fill="#E0E4EB"/></svg>
+        <span><b>ODIN ANDERSON</b><small>BEACH MONKEY</small></span>
+      </a>
+    </div>
+  </header>
+
   <!-- ── Hero ── -->
   <div class="hero">
-    <pre id="hero-ascii" class="hero-ascii" aria-label="explore"></pre>
-    <div class="hero-subtitle">Build &nbsp;·&nbsp; Break &nbsp;·&nbsp; Repeat</div>
+    <div class="wrap">
+      <div class="hero-banner">
+        <pre id="hero-ascii" class="hero-ascii" aria-label="explore"></pre>
+      </div>
+      <div class="hero-subtitle">Build &nbsp;·&nbsp; Break &nbsp;·&nbsp; Repeat</div>
+      <div class="btns">
+        <a class="btn primary" href="#builds">See the builds</a>
+        <a class="btn ghost" href="https://beachmonkey.ai/">beachmonkey.ai</a>
+      </div>
+    </div>
     <hr class="hero-rule" />
   </div>
 
-  <div class="page-body">
+  <!-- ── Manifesto ── -->
+  <section class="manifesto" id="manifesto" aria-labelledby="h-man">
+    <div class="wrap">
+      <p class="eyebrow">Manifesto</p>
+      <h2 id="h-man">Everything here ships as a <span class="accent">beta</span>.</h2>
+      <p class="statement">After decades shipping software at planetary scale, Odin is trading the campus badge for the beach and pointing the work at AI.</p>
+      <p class="closer">That's not a disclaimer — it's the philosophy.</p>
+    </div>
+  </section>
+
+  <div class="page-body" id="builds">
+  <div class="wrap">
 
   <!-- ===================== PUBLIC APPS ===================== -->
   <section>
@@ -320,6 +478,7 @@
     <p><a href="https://beachmonkey.ai/">beachmonkey.ai</a>/explore &mdash; <a href="https://github.com/OdinAnderson/explore" target="_blank" rel="noopener">github.com/OdinAnderson/explore</a></p>
   </footer>
 
+  </div><!-- /wrap -->
   </div><!-- /page-body -->
 
   <script>
@@ -327,13 +486,11 @@
     // DOS Rebel figlet output for "explore"
     const ART = "                                \u2588\u2588\u2588\u2588                             \n                               \u2591\u2591\u2588\u2588\u2588                             \n  \u2588\u2588\u2588\u2588\u2588\u2588  \u2588\u2588\u2588\u2588\u2588 \u2588\u2588\u2588\u2588\u2588 \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588  \u2591\u2588\u2588\u2588   \u2588\u2588\u2588\u2588\u2588\u2588  \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588   \u2588\u2588\u2588\u2588\u2588\u2588 \n \u2588\u2588\u2588\u2591\u2591\u2588\u2588\u2588\u2591\u2591\u2588\u2588\u2588 \u2591\u2591\u2588\u2588\u2588 \u2591\u2591\u2588\u2588\u2588\u2591\u2591\u2588\u2588\u2588 \u2591\u2588\u2588\u2588  \u2588\u2588\u2588\u2591\u2591\u2588\u2588\u2588\u2591\u2591\u2588\u2588\u2588\u2591\u2591\u2588\u2588\u2588 \u2588\u2588\u2588\u2591\u2591\u2588\u2588\u2588\n\u2591\u2588\u2588\u2588\u2588\u2588\u2588\u2588  \u2591\u2591\u2591\u2588\u2588\u2588\u2588\u2588\u2591   \u2591\u2588\u2588\u2588 \u2591\u2588\u2588\u2588 \u2591\u2588\u2588\u2588 \u2591\u2588\u2588\u2588 \u2591\u2588\u2588\u2588 \u2591\u2588\u2588\u2588 \u2591\u2591\u2591 \u2591\u2588\u2588\u2588\u2588\u2588\u2588\u2588 \n\u2591\u2588\u2588\u2588\u2591\u2591\u2591    \u2588\u2588\u2588\u2591\u2591\u2591\u2588\u2588\u2588  \u2591\u2588\u2588\u2588 \u2591\u2588\u2588\u2588 \u2591\u2588\u2588\u2588 \u2591\u2588\u2588\u2588 \u2591\u2588\u2588\u2588 \u2591\u2588\u2588\u2588     \u2591\u2588\u2588\u2588\u2591\u2591\u2591  \n\u2591\u2591\u2588\u2588\u2588\u2588\u2588\u2588  \u2588\u2588\u2588\u2588\u2588 \u2588\u2588\u2588\u2588\u2588 \u2591\u2588\u2588\u2588\u2588\u2588\u2588\u2588  \u2588\u2588\u2588\u2588\u2588\u2591\u2591\u2588\u2588\u2588\u2588\u2588\u2588  \u2588\u2588\u2588\u2588\u2588    \u2591\u2591\u2588\u2588\u2588\u2588\u2588\u2588 \n \u2591\u2591\u2591\u2591\u2591\u2591  \u2591\u2591\u2591\u2591\u2591 \u2591\u2591\u2591\u2591\u2591  \u2591\u2588\u2588\u2588\u2591\u2591\u2591  \u2591\u2591\u2591\u2591\u2591  \u2591\u2591\u2591\u2591\u2591\u2591  \u2591\u2591\u2591\u2591\u2591      \u2591\u2591\u2591\u2591\u2591\u2591  \n                      \u2591\u2588\u2588\u2588                                       \n                      \u2588\u2588\u2588\u2588\u2588                                      \n                     \u2591\u2591\u2591\u2591\u2591                                        ";
 
-    // Gradient stops [t, [r,g,b]] — cyan → yellow → purple → pink → red
+    // Gradient stops [t, [r,g,b]] — homepage palette: teal → violet-h → violet
     const STOPS = [
-      [0.00, [0x00, 0xd4, 0xff]],
-      [0.28, [0xff, 0xe6, 0x00]],
-      [0.55, [0xaa, 0x00, 0xff]],
-      [0.76, [0xff, 0x00, 0x88]],
-      [1.00, [0xff, 0x45, 0x45]],
+      [0.00, [0x5e, 0xea, 0xd4]],
+      [0.45, [0x9b, 0x84, 0xff]],
+      [1.00, [0x7c, 0x5c, 0xff]],
     ];
 
     function lerp(t) {

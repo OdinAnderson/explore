@@ -244,17 +244,22 @@ function privateTile(app, base = '') {
 function renderOaksLoader(hasPrivate, base = '') {
   return `  <link rel="stylesheet" href="https://auth.odinz.net/static/pawn.css">
   <style>
+    /* Sits at the right end of the page's header row (logo on the left),
+       lined up with the content width, over the star-dust background. */
     .explore-pawn {
-      position: relative;
+      position: absolute;
       z-index: 40;
+      top: calc(1.4rem + 3px);
+      right: calc((100% - min(var(--max, 1160px), 100% - 3rem)) / 2);
       display: flex;
       justify-content: flex-end;
       align-items: center;
       min-height: 2.75rem;
-      padding: 0.55rem 1rem 0.2rem;
-      background: #000;
+      background: transparent;
     }
-    .explore-pawn + .hero { padding-top: 0.6rem; }
+    @media (max-width: 720px) {
+      .explore-pawn { right: 1.2rem; }
+    }
     /* pawn.css paints initials #1a1404 for Dash's gold accent. Explore's accent is purple. */
     .explore-pawn .id-anchor[data-state="signed-in"] .pawn-chip,
     .explore-pawn .profile-avatar { color: #fff; }
