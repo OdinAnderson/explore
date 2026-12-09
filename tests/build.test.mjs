@@ -121,7 +121,8 @@ test('default build: no private dir, no VERSION, ships the SWA config', t => {
   assert.ok(!existsSync(path.join(out, 'private')), 'no private dir');
   assert.ok(!files.includes('VERSION'));
   for (const f of ['index.html', 'sw.js', 'manifest.json', 'staticwebapp.config.json',
-    'icons/icon-192.png', 'icons/icon-512.png']) {
+    'icons/icon-192.png', 'icons/icon-512.png',
+    'icons/favicon.svg', 'icons/favicon-32.png', 'icons/apple-touch-icon.png']) {
     assert.ok(files.includes(f), `${f} is emitted`);
   }
   assertNoHub(out, files, 'default build');
@@ -588,7 +589,9 @@ test('--base-path /explore prefixes every site path; the default build stays at 
   const html = read(out, 'index.html');
   assert.ok(!html.includes('%BASE%'));
   assert.match(html, /<link rel="manifest" href="\/explore\/manifest\.json"/);
-  assert.match(html, /<link rel="icon" href="\/explore\/icons\/icon-192\.png"/);
+  assert.match(html, /<link rel="icon" type="image\/svg\+xml" href="\/explore\/icons\/favicon\.svg"/);
+  assert.match(html, /<link rel="icon" type="image\/png" sizes="32x32" href="\/explore\/icons\/favicon-32\.png"/);
+  assert.match(html, /<link rel="apple-touch-icon" href="\/explore\/icons\/apple-touch-icon\.png"/);
   assert.match(html, /serviceWorker\.register\('\/explore\/sw\.js'\)/);
   assert.match(html, /src="\/explore\/icons\/wodin\.svg"/);
   assert.match(html, /var BASE = "\/explore";/);
