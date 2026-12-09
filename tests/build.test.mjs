@@ -22,7 +22,7 @@ const REAL_PRIVATE_STRINGS = [FLOCK_NAME, FLOCK_URL, PARLEY_NAME, PARLEY_URL];
 
 // Leak scans skip image files (the site icons and vendored card icons).
 function isImage(f) {
-  return f.endsWith('.png') || f.endsWith('.svg');
+  return f.endsWith('.png') || f.endsWith('.svg') || f.endsWith('.webp');
 }
 
 function privateLive(apps) {
@@ -622,4 +622,20 @@ test('EXPLORE_BASE_PATH works like --base-path; a trailing slash is dropped; bad
     assert.equal(r.status, 1, `rejects ${JSON.stringify(bad)}`);
     assert.match(r.stderr, /base path/);
   }
+});
+
+test('oaks build at /explore: homepage hero background, no pills, rainbow rule or repo footer', t => {
+  const out = tempDir(t);
+  buildOk(t, ['--target', 'oaks', '--base-path', '/explore', '--out', out]);
+  const files = listFiles(out);
+  for (const f of ['assets/hero-1920.webp', 'assets/hero-2560.webp', 'assets/hero-mobile.webp']) {
+    assert.ok(files.includes(f), `${f} is emitted`);
+  }
+  const html = read(out, 'index.html');
+  assert.match(html, /<img class="hero-img" src="\/explore\/assets\/hero-1920\.webp"/);
+  assert.ok(!html.includes('hero-rule'), 'no rainbow rule under the hero');
+  assert.ok(!html.includes('See the builds'), 'no hero pill buttons');
+  const footer = html.slice(html.lastIndexOf('<footer>'), html.lastIndexOf('</footer>'));
+  assert.ok(!footer.includes('github.com'), 'no repo link in the footer');
+  assert.match(footer, /© 2026 Odin Anderson · Beach Monkey/);
 });
