@@ -734,6 +734,10 @@ function build(opts) {
   if (existsSync(path.join(ROOT, 'icons'))) {
     cpSync(path.join(ROOT, 'icons'), path.join(out, 'icons'), { recursive: true });
   }
+  // Hero background images, the same files as the beachmonkey.ai homepage hero.
+  if (existsSync(path.join(ROOT, 'assets'))) {
+    cpSync(path.join(ROOT, 'assets'), path.join(out, 'assets'), { recursive: true });
+  }
 
   // Service worker: name the cache from a hash of everything in the shell, so
   // any content change invalidates old caches without a hand-edited version.

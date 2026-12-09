@@ -135,8 +135,23 @@
     }
 
     /* ── Hero: ASCII banner + subtitle ── */
-    .hero { padding: clamp(1rem, 4vh, 3rem) 0 0; }
-    .hero .wrap { padding-bottom: clamp(2rem, 6vh, 4rem); text-align: center; }
+    /* Same hero background as the beachmonkey.ai homepage, dimmed so the
+       explore art stays readable on top of it. */
+    .hero { position: relative; isolation: isolate; overflow: hidden; padding: clamp(3rem, 9vh, 6.5rem) 0 0; }
+    .hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 50%; z-index: -2; }
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(ellipse at 50% 50%, rgba(3,3,13,.55) 0%, rgba(3,3,13,.25) 70%),
+        linear-gradient(180deg, rgba(3,3,13,.7) 0%, rgba(3,3,13,0) 25%, rgba(3,3,13,0) 75%, rgba(3,3,13,.9) 100%);
+    }
+    .hero .wrap { padding-bottom: clamp(3rem, 9vh, 6.5rem); text-align: center; }
+    @media (max-width: 720px) {
+      .hero-img { object-position: 50% 50%; }
+    }
 
     .hero-banner {
       container-type: inline-size;  /* lets the art size itself to this box */
@@ -163,7 +178,7 @@
     }
 
     .hero-subtitle {
-      margin: 1.4rem 0 2rem;
+      margin: 1.4rem 0 0;
       font-family: var(--f-mono);
       font-size: clamp(.72rem, 1.4vw, .9rem);
       letter-spacing: .24em;
@@ -171,38 +186,9 @@
       color: var(--teal);
     }
 
-    /* thin limb-light line */
-    .hero-rule {
-      height: 1px;
-      border: none;
-      background: var(--gradient);
-    }
-
-    /* ── Pill buttons ── */
-    .btns { display: flex; flex-wrap: wrap; gap: 1rem; }
-    .hero .btns { justify-content: center; }
-    .btn {
-      display: inline-block;
-      font-family: var(--f-mono);
-      font-weight: 500;
-      font-size: .9rem;
-      letter-spacing: .03em;
-      text-decoration: none;
-      padding: .85rem 1.5rem;
-      border-radius: 999px;
-      border: 1px solid transparent;
-      transition: transform .2s, background .2s, border-color .2s;
-    }
-    .btn.primary { background: var(--btn); color: #fff; box-shadow: 0 0 34px rgba(124,92,255,.38); }
-    .btn.primary:hover { background: var(--violet); color: #fff; transform: translateY(-1px); }
-    .btn.ghost { background: rgba(3,3,13,.35); color: var(--ink); border-color: rgba(224,228,235,.5); }
-    .btn.ghost:hover { border-color: var(--teal); color: var(--teal); }
-
     /* ── Manifesto ── */
     .manifesto {
       padding: clamp(4.5rem, 10vw, 8rem) 0;
-      background: var(--deep);
-      border-bottom: 1px solid var(--line);
     }
     .manifesto h2 {
       font-family: var(--f-head);
@@ -231,6 +217,10 @@
 
     /* ── Builds ── */
     .page-body { padding: clamp(3.5rem, 7vw, 5.5rem) 0 3rem; }
+
+    /* Soft panel glow behind the Manifesto and the tiles, as on the
+       beachmonkey.ai homepage's About section. */
+    .manifesto, .page-body { background: linear-gradient(180deg, transparent, rgba(14,16,48,.55), transparent); }
 
     .page-body section { margin: 0 0 3.5rem; }
 
@@ -426,17 +416,8 @@
       cursor: default;
     }
 
-    footer {
-      margin-top: 4rem;
-      padding-top: 2.2rem;
-      border-top: 1px solid var(--line);
-      font-family: var(--f-mono);
-      font-size: .78rem;
-      color: var(--muted);
-    }
-
-    footer a { color: var(--muted); text-decoration: none; }
-    footer a:hover { color: var(--teal); }
+    footer { position: relative; z-index: 1; border-top: 1px solid var(--line); padding: 2.2rem 0; font-family: var(--f-mono); font-size: .78rem; color: var(--muted); background: var(--void); }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 1rem 2rem; justify-content: space-between; align-items: center; }
 
     @media (max-width: 720px) {
       .wrap { width: min(var(--max), 100% - 2.4rem); }
@@ -462,17 +443,17 @@
 
   <!-- ── Hero ── -->
   <div class="hero">
+    <picture>
+      <source media="(max-width:720px)" srcset="%BASE%/assets/hero-mobile.webp">
+      <source media="(min-width:1921px)" srcset="%BASE%/assets/hero-2560.webp">
+      <img class="hero-img" src="%BASE%/assets/hero-1920.webp" width="1920" height="1080" fetchpriority="high" alt="">
+    </picture>
     <div class="wrap">
       <div class="hero-banner">
         <pre id="hero-ascii" class="hero-ascii" aria-label="explore"></pre>
       </div>
       <div class="hero-subtitle">Build &nbsp;·&nbsp; Break &nbsp;·&nbsp; Repeat</div>
-      <div class="btns">
-        <a class="btn primary" href="#builds">See the builds</a>
-        <a class="btn ghost" href="https://beachmonkey.ai/">beachmonkey.ai</a>
-      </div>
     </div>
-    <hr class="hero-rule" />
   </div>
 
   <!-- ── Manifesto ── -->
@@ -508,12 +489,14 @@
     </div>
   </section>
 
-  <footer>
-    <p><a href="https://beachmonkey.ai/">beachmonkey.ai</a>/explore &mdash; <a href="https://github.com/OdinAnderson/explore" target="_blank" rel="noopener">github.com/OdinAnderson/explore</a></p>
-  </footer>
-
   </div><!-- /wrap -->
   </div><!-- /page-body -->
+
+  <footer>
+    <div class="wrap">
+      <span>© 2026 Odin Anderson · Beach Monkey</span>
+    </div>
+  </footer>
 
   <script>
   (function () {
