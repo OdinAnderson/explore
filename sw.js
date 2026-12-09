@@ -17,6 +17,9 @@ const SHELL   = [
   BASE + '/manifest.json',
   BASE + '/icons/icon-192.png',
   BASE + '/icons/icon-512.png',
+  BASE + '/icons/favicon.svg',
+  BASE + '/icons/favicon-32.png',
+  BASE + '/icons/apple-touch-icon.png',
   BASE + '/icons/wodin.svg',
 ];
 
