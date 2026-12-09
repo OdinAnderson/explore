@@ -255,10 +255,10 @@ function renderOaksLoader(hasPrivate, base = '') {
       background: #000;
     }
     .explore-pawn + .hero { padding-top: 0.6rem; }
-    /* pawn.css paints initials #1a1404 for Dash's gold accent. Explore's accent is purple. */
+    /* pawn.css paints initials #1a1404 for Dash's gold accent. Explore's accent is pink. */
     .explore-pawn .id-anchor[data-state="signed-in"] .pawn-chip,
     .explore-pawn .profile-avatar { color: #fff; }
-    .explore-pawn .provider-btn:hover { background: rgba(124, 106, 247, 0.08); }
+    .explore-pawn .provider-btn:hover { background: rgba(var(--accent-rgb), 0.08); }
     /* One circle only: the button draws no ring of its own; the smaller
        .pawn-chip circle carries Explore's accent and the hover reaction. */
     .explore-pawn .id-anchor > .pawn-btn,

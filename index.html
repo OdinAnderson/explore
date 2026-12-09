@@ -15,17 +15,25 @@
   <link rel="apple-touch-icon" href="%BASE%/icons/icon-192.png" />
   <style>
     :root {
-      --bg: #0d0d0f;
-      --surface: #16161a;
-      --border: #2a2a35;
-      --accent: #7c6af7;
-      --accent-dim: #4e3fc8;
-      --text: #e8e8f0;
-      --muted: #7878a0;
-      --tag-public-bg: #0f2a1a;
-      --tag-public: #4ade80;
-      --tag-auth-bg: #2a1f0f;
-      --tag-auth: #fbbf24;
+      /* Palette drawn from the hero gradient: cyan → yellow → purple → pink → red */
+      --bg: #08080b;
+      --surface: #111117;
+      --surface-hi: #16161e;
+      --border: #24242f;
+      --accent: #ff3d9a;            /* hero pink */
+      --accent-rgb: 255, 61, 154;
+      --accent-dim: #b8306f;
+      --accent-2: #00d4ff;          /* hero cyan */
+      --accent-2-rgb: 0, 212, 255;
+      --gradient: linear-gradient(90deg, #00d4ff, #ffe600 28%, #aa00ff 55%, #ff0088 76%, #ff4545);
+      --text: #ececf4;
+      --muted: #8a8aa6;
+      --tag-public-bg: rgba(0, 212, 255, 0.10);
+      --tag-public: #4fdcff;
+      --tag-auth-bg: rgba(255, 230, 0, 0.10);
+      --tag-auth: #ffe14d;
+      --tag-wip-bg: rgba(170, 0, 255, 0.12);
+      --tag-wip: #c58cff;
       --radius: 12px;
     }
 
@@ -33,7 +41,9 @@
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      background:
+        radial-gradient(1200px 400px at 50% -120px, rgba(var(--accent-rgb), 0.06), transparent 70%),
+        var(--bg);
       color: var(--text);
       min-height: 100vh;
       padding: 0 0 4rem;
@@ -64,7 +74,7 @@
       font-family: 'Courier New', 'Courier', monospace;
       font-size: clamp(0.55rem, 1.5vw, 0.82rem);
       letter-spacing: 0.15em;
-      color: #e040a0;
+      color: var(--accent);
       text-transform: uppercase;
       padding-bottom: 1.8rem;
     }
@@ -73,10 +83,7 @@
     .hero-rule {
       height: 3px;
       border: none;
-      background: linear-gradient(
-        to right,
-        #00d4ff, #ffe600, #ffe600, #aa00ff, #ff0088, #ff4545
-      );
+      background: var(--gradient);
     }
 
     .page-body {
@@ -122,6 +129,16 @@
       text-transform: uppercase;
       color: var(--muted);
       margin-bottom: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    section h2::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, var(--border), transparent);
     }
 
     .card {
@@ -143,20 +160,26 @@
       position: absolute;
       inset: 0;
       border-radius: var(--radius);
-      background: linear-gradient(135deg, var(--accent) 0%, transparent 60%);
+      background: linear-gradient(135deg, var(--accent-2) 0%, var(--accent) 45%, transparent 75%);
       opacity: 0;
       transition: opacity 0.2s;
       pointer-events: none;
     }
 
     .card:hover {
+      background: var(--surface-hi);
       border-color: var(--accent-dim);
-      box-shadow: 0 0 0 1px var(--accent-dim), 0 4px 24px rgba(124,106,247,0.15);
+      box-shadow: 0 0 0 1px var(--accent-dim), 0 6px 28px rgba(var(--accent-rgb), 0.16);
       transform: translateY(-2px);
     }
 
     .card:hover::before {
-      opacity: 0.04;
+      opacity: 0.07;
+    }
+
+    .card:focus-within {
+      border-color: var(--accent-2);
+      box-shadow: 0 0 0 1px var(--accent-2);
     }
 
     /* Primary card link — covers the whole card via a stretched ::after */
@@ -195,7 +218,7 @@
     .card-repo:hover {
       color: var(--accent);
       border-color: var(--accent-dim);
-      background: rgba(124,106,247,0.08);
+      background: rgba(var(--accent-rgb), 0.08);
     }
 
     .card-repo svg {
@@ -251,7 +274,7 @@
 
     .tag-public  { background: var(--tag-public-bg);  color: var(--tag-public); }
     .tag-auth    { background: var(--tag-auth-bg);    color: var(--tag-auth);  }
-    .tag-wip     { background: #1a1a2a; color: #6060a0; }
+    .tag-wip     { background: var(--tag-wip-bg);    color: var(--tag-wip);   }
 
     .card-arrow {
       margin-left: auto;
