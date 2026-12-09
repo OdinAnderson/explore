@@ -123,22 +123,31 @@
     }
 
     /* ── Hero: ASCII banner + subtitle ── */
-    .hero { padding: 2rem 0 0; }
-    .hero .wrap { padding-bottom: 3rem; }
+    .hero { padding: clamp(1rem, 4vh, 3rem) 0 0; }
+    .hero .wrap { padding-bottom: clamp(2rem, 6vh, 4rem); text-align: center; }
 
     .hero-banner {
-      overflow-x: auto;           /* safety net if the viewport is very narrow */
+      container-type: inline-size;  /* lets the art size itself to this box */
+      overflow-x: auto;             /* safety net if the viewport is very narrow */
+      overflow-y: hidden;
       -webkit-overflow-scrolling: touch;
     }
 
     .hero-ascii {
       font-family: var(--f-mono);
-      /* 67-character art, ~0.6em per character: fit the content width, cap at 22px */
-      font-size: clamp(6px, calc((100vw - 3rem) / 41), 22px);
+      /* The art is 39.6em wide (66 mono columns) and 13.2em tall (11 lines);
+         centering with the trimmed column below needs 40.2em. Fill the content width, but stay under ~40% of the viewport height
+         and between 6px and 32px. The vw line is for browsers without
+         container units. */
+      font-size: clamp(6px, calc((100vw - 3rem) / 40.4), 32px);
+      font-size: clamp(6px, min(100cqi / 40.4, 3vh), 32px);
       line-height: 1.2;
       white-space: pre;
       display: inline-block;
       text-align: left;
+      vertical-align: top;
+      /* the art's last column is blank: trim it so the letters sit centered */
+      margin-right: -.6em;
     }
 
     .hero-subtitle {
@@ -160,6 +169,7 @@
 
     /* ── Pill buttons ── */
     .btns { display: flex; flex-wrap: wrap; gap: 1rem; }
+    .hero .btns { justify-content: center; }
     .btn {
       display: inline-block;
       font-family: var(--f-mono);
@@ -407,7 +417,6 @@
       .wrap { width: min(var(--max), 100% - 2.4rem); }
       .brand b { font-size: .9rem; }
       .eyebrow, .hero-subtitle, .page-body section h2 { letter-spacing: .14em; font-size: .72rem; }
-      .hero-ascii { font-size: clamp(6px, calc((100vw - 2.4rem) / 41), 22px); }
     }
   </style>
 </head>
