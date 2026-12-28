@@ -9,7 +9,7 @@
  *   Offline                      → Serve cached landing page if available
  */
 
-const CACHE   = 'explore-v2';
+const CACHE   = 'explore-v3';
 // The site's path prefix, '' at a domain root or e.g. '/explore'. The build sets it.
 const BASE    = '';
 const SHELL   = [
@@ -17,6 +17,8 @@ const SHELL   = [
   BASE + '/manifest.json',
   BASE + '/icons/icon-192.png',
   BASE + '/icons/icon-512.png',
+  BASE + '/icons/icon-192-opaque.png',
+  BASE + '/icons/icon-512-opaque.png',
   BASE + '/icons/favicon.svg',
   BASE + '/icons/favicon-32.png',
   BASE + '/icons/apple-touch-icon.png',
