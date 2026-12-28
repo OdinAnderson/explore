@@ -5,7 +5,7 @@
     {
       "id": "deepr",
       "name": "DeepR",
-      "description": "Beta deep research assistant that also runs AI Decision Frameworks in Council, DxO, and Adversarial Debate modes, built to compare models and test mixture-of-experts patterns.",
+      "description": "Deep research assistant and AI Decision Frameworks (Council, DxO, Adversarial Debate) for comparing models and testing mixture-of-experts patterns.",
       "url": "https://ambitious-ground-04dc9da1e.2.azurestaticapps.net/",
       "repo": "OdinAnderson/DeepR",
       "icon": { "emoji": "🐋", "favicon": "auto" },
