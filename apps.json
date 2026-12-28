@@ -5,7 +5,7 @@
     {
       "id": "deepr",
       "name": "DeepR",
-      "description": "Deep research assistant — explore topics with AI-powered synthesis and source tracing.",
+      "description": "Deep research assistant and AI Decision Frameworks (Council, DxO, Adversarial Debate) for comparing models and testing mixture-of-experts patterns.",
       "url": "https://ambitious-ground-04dc9da1e.2.azurestaticapps.net/",
       "repo": "OdinAnderson/DeepR",
       "icon": { "emoji": "🐋", "favicon": "auto" },
@@ -13,7 +13,7 @@
       "status": "live",
       "visibility": "public",
       "added": "2026-04-05",
-      "updated": "2026-06-30"
+      "updated": "2026-12-28"
     },
     {
       "id": "ruin",
