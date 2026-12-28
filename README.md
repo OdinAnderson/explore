@@ -62,7 +62,7 @@ The landing page is a Progressive Web App — installable on iPhone and Android:
 - **iOS**: Safari → Share → Add to Home Screen
 - **Android**: Chrome → ⋮ → Add to Home Screen
 
-Icons: the manifest uses `icons/icon-192-opaque.png` and `icons/icon-512-opaque.png`, opaque RGB PNGs (no alpha) with the dark background filled edge to edge, because Fire OS showed a blank home-screen icon for the transparent-cornered `icons/icon-192.png` / `icons/icon-512.png`. Those older files are kept for rollback.
+Icons: `icons/icon-192.png` and `icons/icon-512.png` (the pixel 'e' from the hero header).
 
 The build names the service worker's cache from a hash of `apps.json`, `index.html`, `sw.js` and `manifest.json`, so changes to those reach existing installs without a hand-edited version. The icons are not in the hash: if you replace an icon, change one of those files too (or rename the icon). `/private/*`, `/_sso/*`, `/healthz` and `/VERSION` are never cached.
 

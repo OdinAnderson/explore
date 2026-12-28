@@ -125,22 +125,6 @@ test('default build: no private dir, no VERSION, ships the SWA config', t => {
     'icons/favicon.svg', 'icons/favicon-32.png', 'icons/apple-touch-icon.png']) {
     assert.ok(files.includes(f), `${f} is emitted`);
   }
-  // Manifest icons are opaque RGB (colour type 2, no tRNS): Fire OS shows a
-  // blank home-screen icon for transparent ones.
-  for (const [f, size] of [['icons/icon-192-opaque.png', 192], ['icons/icon-512-opaque.png', 512]]) {
-    assert.ok(files.includes(f), `${f} is emitted`);
-    const png = readFileSync(path.join(out, f));
-    assert.equal(png.toString('latin1', 12, 16), 'IHDR', `${f}: IHDR first`);
-    assert.equal(png.readUInt32BE(16), size, `${f}: width`);
-    assert.equal(png.readUInt32BE(20), size, `${f}: height`);
-    assert.equal(png[24], 8, `${f}: bit depth 8`);
-    assert.equal(png[25], 2, `${f}: colour type 2 (RGB, no alpha)`);
-    const chunks = [];
-    for (let off = 8; off < png.length; off += 12 + png.readUInt32BE(off)) {
-      chunks.push(png.toString('latin1', off + 4, off + 8));
-    }
-    assert.ok(!chunks.includes('tRNS'), `${f}: no tRNS chunk`);
-  }
   assertNoHub(out, files, 'default build');
   assertNoRealPrivate(out, files, 'default build');
   assert.equal(loaderScript(read(out, 'index.html')), null);
@@ -617,8 +601,7 @@ test('--base-path /explore prefixes every site path; the default build stays at 
   const manifest = JSON.parse(read(out, 'manifest.json'));
   assert.equal(manifest.start_url, '/explore/');
   assert.equal(manifest.scope, '/explore/');
-  assert.deepEqual(manifest.icons.map(i => i.src), ['/explore/icons/icon-192-opaque.png', '/explore/icons/icon-512-opaque.png']);
-  assert.deepEqual(manifest.icons.map(i => i.purpose), ['any', 'any'], 'full-bleed opaque icons are not maskable');
+  assert.deepEqual(manifest.icons.map(i => i.src), ['/explore/icons/icon-192.png', '/explore/icons/icon-512.png']);
 
   assert.match(read(out, 'sw.js'), /const BASE    = '\/explore';/);
   assert.match(read(out, 'private/index.html'), /location\.replace\('\/explore\/'\)/);
