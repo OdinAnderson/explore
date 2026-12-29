@@ -29,14 +29,14 @@
         "summary": "Ruin was born during a Dry January, when I wanted a way to complain about it that was tragically epic. It's a chatbot that takes your story, however small the suffering, and retells it dark, \"inscribed with blood on vellum.\" It's almost all voice with one narrow job, so you know what it's for from the first message. Nobody's going to ask it for the weather.",
         "lesson": "A chatbot's persona is a design decision. A bot that sounds like your business and has one clear job is easier to trust than a general assistant that tries to do everything."
       },
-      "url": "https://web.telegram.org/k/#@OdinRuinBot",
+      "url": "https://beachmonkey.ai/ruin/",
       "repo": null,
       "icon": { "emoji": "🩸", "favicon": "never" },
       "tags": ["storytelling"],
       "status": "live",
       "visibility": "public",
       "added": "2026-05-15",
-      "updated": "2026-05-15"
+      "updated": "2026-12-28"
     },
     {
       "id": "spaceship-simulator",
