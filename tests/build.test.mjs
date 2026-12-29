@@ -734,7 +734,7 @@ test('Ruin uses its Field Notes and no longer mentions Telegram on the page', t 
   assert.equal(ruin.description, ruin.fieldNotes.summary);
   assert.ok(!/telegram/i.test(ruin.description));
   assert.ok(!ruin.tags.includes('telegram'));
-  assert.equal(ruin.url, 'https://web.telegram.org/k/#@OdinRuinBot', 'url unchanged for now');
+  assert.equal(ruin.url, 'https://beachmonkey.ai/ruin/');
   const card = cardHtml(read(out, 'index.html'), esc(ruin.url));
   assert.ok(card, 'Ruin card found');
   assert.ok(!/telegram/i.test(visibleText(card)), 'no Telegram wording in the card text');
