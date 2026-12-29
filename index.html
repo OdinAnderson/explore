@@ -421,20 +421,42 @@
        Two columns on desktop, one on phones. The Private section keeps the
        compact grid and cards above. */
     .public-apps .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .public-apps .card { gap: 0; padding: 1.4rem 1.5rem 1.25rem; }
-    .public-apps .card-icon { width: 52px; height: 52px; font-size: 2.1rem; margin: 0 0 .7rem; }
+    /* Header: icon and name share row 1 (name centered beside the icon); the
+       violet subtitle gets row 2 to itself. A split title's .card-title is
+       display: contents so .t-name and .t-sub place as grid items while the
+       element keeps the full title as its text. Row 4 (1fr) takes the spare
+       height so the lesson and footer sit at the bottom. */
+    .public-apps .card {
+      display: grid;
+      grid-template-columns: 52px minmax(0, 1fr);
+      grid-template-rows: auto auto auto 1fr auto;
+      gap: 0 1rem;
+      padding: 1.4rem 1.5rem 1.25rem;
+    }
+    .public-apps .card-icon { grid-column: 1; grid-row: 1; width: 52px; height: 52px; font-size: 2.1rem; margin: 0; }
     .public-apps .card-favicon { width: 80%; height: 80%; }
     .public-apps .card-title {
+      grid-column: 2;
+      grid-row: 1;
+      align-self: center;
+      min-width: 0;
       font-size: 1.12rem;
       line-height: 1.35;
       letter-spacing: .03em;
-      margin: 0 0 .55rem;
+      overflow-wrap: anywhere;
+      margin: 0;
     }
+    .public-apps .card-title:has(> .t-sub) { display: contents; }
+    .public-apps .card-title .t-name { grid-column: 2; grid-row: 1; align-self: center; min-width: 0; }
+    .public-apps .card-title .t-sub { grid-column: 1 / -1; grid-row: 2; margin-top: .65rem; }
     .card-title .t-sub { color: var(--violet-h); font-weight: 500; }
-    .public-apps .card-desc { font-size: .98rem; line-height: 1.6; margin-bottom: 1.1rem; }
+    .public-apps .card-desc { grid-column: 1 / -1; grid-row: 3; font-size: .98rem; line-height: 1.6; margin: .7rem 0 1.1rem; }
+    .public-apps .card-footer { grid-column: 1 / -1; grid-row: 5; }
     /* Pull quote: no box, amber rule on the left. margin-top auto drops it to
        the bottom of the card body so cards in a row line up. */
     .card-lesson {
+      grid-column: 1 / -1;
+      grid-row: 4;
       margin: auto 0 0;
       background: transparent;
       border-left: 3px solid var(--amber);

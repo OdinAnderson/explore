@@ -190,12 +190,14 @@ function withBase(base, url) {
   return typeof url === 'string' && /^\/(?!\/)/.test(url) ? base + url : url;
 }
 
-// A Field Notes title, verbatim. The part after the first ": " is the subtitle
-// (styled .t-sub); the colon and space stay in the text.
+// A Field Notes title, verbatim. The name and colon before the first ": " are
+// .t-name (shown beside the icon); the rest is the subtitle (.t-sub, its own
+// violet line below). The colon and space stay in the text, so the title's
+// text content is the full title.
 function renderFieldNotesTitle(title) {
   const i = title.indexOf(': ');
   if (i <= 0) return escapeHtml(title);
-  return `${escapeHtml(title.slice(0, i))}<span class="t-sep">:</span> <span class="t-sub">${escapeHtml(title.slice(i + 2))}</span>`;
+  return `<span class="t-name">${escapeHtml(title.slice(0, i))}<span class="t-sep">:</span></span> <span class="t-sub">${escapeHtml(title.slice(i + 2))}</span>`;
 }
 
 // ── Render one card ──────────────────────────────────────────────────────────

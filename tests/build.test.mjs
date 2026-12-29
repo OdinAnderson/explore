@@ -695,8 +695,12 @@ test('public cards render Field Notes title, summary and lesson; no field note n
       assert.ok(card, `${target}: ${a.id} card found`);
       const { title, summary, lesson } = a.fieldNotes;
       const i = title.indexOf(': ');
-      assert.ok(card.includes(`<div class="card-title">${esc(title.slice(0, i))}<span class="t-sep">:</span> <span class="t-sub">${esc(title.slice(i + 2))}</span></div>`),
-        `${target}: ${a.id} title split into name and violet subtitle`);
+      assert.ok(card.includes(`<div class="card-title"><span class="t-name">${esc(title.slice(0, i))}<span class="t-sep">:</span></span> <span class="t-sub">${esc(title.slice(i + 2))}</span></div>`),
+        `${target}: ${a.id} title split into name (with colon) and violet subtitle`);
+      // Icon comes right before the title, and the title's text is the full Field Notes title.
+      assert.match(card, /<div class="card-icon">[\s\S]*?<\/div>\s*<div class="card-title">/);
+      assert.equal(unescapeHtml(card.match(/<div class="card-title">([\s\S]*?)<\/div>/)[1].replace(/<[^>]*>/g, '')), title,
+        `${target}: ${a.id} title text is the verbatim Field Notes title`);
       assert.ok(card.includes(`<div class="card-desc">${esc(summary)}</div>`), `${target}: ${a.id} summary replaces description`);
       if (summary !== a.description) assert.ok(!card.includes(esc(a.description)), `${target}: ${a.id} old description not shown`);
       assert.ok(card.includes(`<blockquote class="card-lesson">\n          <p class="card-lesson-label">${LESSON_LABEL}</p>\n          <p class="card-lesson-text">${esc(lesson)}</p>\n        </blockquote>`),
@@ -761,7 +765,7 @@ test('a public app without Field Notes falls back to name and description, no le
 
   // Every Field Notes string is escaped.
   const card = cardHtml(html, 'https://noted.example.net/');
-  assert.ok(card.includes('<div class="card-title">A &lt;b&gt;bold&lt;/b&gt; &amp; name<span class="t-sep">:</span> <span class="t-sub">the &quot;sub&quot; title</span></div>'));
+  assert.ok(card.includes('<div class="card-title"><span class="t-name">A &lt;b&gt;bold&lt;/b&gt; &amp; name<span class="t-sep">:</span></span> <span class="t-sub">the &quot;sub&quot; title</span></div>'));
   assert.ok(card.includes('<div class="card-desc">S &lt;i&gt;x&lt;/i&gt; &amp; y</div>'));
   assert.ok(card.includes('<p class="card-lesson-text">L &lt;script&gt;alert(1)&lt;/script&gt;</p>'));
   assert.ok(!html.includes('<script>alert(1)'));
@@ -806,5 +810,13 @@ test('public grid is two columns, one on phones; lesson is a pull quote; private
   assert.match(css, /\.card-lesson-text \{[^}]*font-style: italic;/);
   assert.match(css, /\.card-lesson-label \{[^}]*color: var\(--amber\);[^}]*\}/);
   assert.match(css, /\.card-title \.t-sub \{ color: var\(--violet-h\); font-weight: 500; \}/);
+  // Header: icon and name on row 1, subtitle alone on row 2 across the card.
+  assert.match(css, /\.public-apps \.card \{[^}]*display: grid;[^}]*grid-template-columns: 52px minmax\(0, 1fr\);/);
+  assert.match(css, /\.public-apps \.card-icon \{[^}]*grid-column: 1; grid-row: 1;/);
+  assert.match(css, /\.public-apps \.card-title \{[^}]*grid-column: 2;[^}]*grid-row: 1;[^}]*align-self: center;[^}]*overflow-wrap: anywhere;/);
+  assert.match(css, /\.public-apps \.card-title:has\(> \.t-sub\) \{ display: contents; \}/);
+  assert.match(css, /\.public-apps \.card-title \.t-name \{ grid-column: 2; grid-row: 1; align-self: center;/);
+  assert.match(css, /\.public-apps \.card-title \.t-sub \{ grid-column: 1 \/ -1; grid-row: 2;/);
   assert.ok(!/\.private-apps \.grid/.test(css), 'no private grid override');
+  assert.ok(!/\.private-apps \.card/.test(css), 'no private card override');
 });

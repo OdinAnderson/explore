@@ -80,7 +80,7 @@
       "description": "Where every Starship V2 and V3 ship and booster stands, from first stacking to launch.",
       "fieldNotes": {
         "title": "Starship Fleet Tracker: A Starship View You Can Trust",
-        "summary": "I'm a SpaceX fan and couldn't find one view of where every Starship stood, so I built one. Every Starship and booster gets a line drawn to scale, from first stacking to launch. Regularly my agents keeps it current, but nothing gets plotted unless its quote checks out at two independent sources or one official one.",
+        "summary": "I'm a SpaceX fan and couldn't find one view of where every Starship stood, so I built one. Every Starship and booster gets a line drawn to scale, from first stacking to launch. Regularly my agents keep it current, but nothing gets plotted unless its quote checks out at two independent sources or one official one.",
         "lesson": "Validation, not the visuals: decide up front what an agent has to prove before anything lands on your page."
       },
       "url": "https://beachmonkey-ai.github.io/starship-tracker/",

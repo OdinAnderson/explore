@@ -74,7 +74,7 @@ export const SECRET = {
 };
 
 // The card titles and hrefs rendered into an index.html, in order. A title's
-// inline markup (the Field Notes .t-sep/.t-sub spans) is stripped, so title is
+// inline markup (the Field Notes .t-name/.t-sep/.t-sub spans) is stripped, so title is
 // the escaped visible text.
 export function cardsOf(html) {
   const cards = [];
