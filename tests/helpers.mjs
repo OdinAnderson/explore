@@ -73,13 +73,30 @@ export const SECRET = {
   updated: '2026-11-01',
 };
 
-// The card titles and hrefs rendered into an index.html, in order.
+// The card titles and hrefs rendered into an index.html, in order. A title's
+// inline markup (the Field Notes .t-sep/.t-sub spans) is stripped, so title is
+// the escaped visible text.
 export function cardsOf(html) {
   const cards = [];
-  const re = /<div class="(card[^"]*)"[^>]*>\s*<a class="card-link" href="([^"]*)"[\s\S]*?<div class="card-title">([^<]*)<\/div>/g;
+  const re = /<div class="(card[^"]*)"[^>]*>\s*<a class="card-link" href="([^"]*)"[^>]*>\s*<div class="card-icon">[\s\S]*?<\/div>\s*<div class="card-title">([\s\S]*?)<\/div>/g;
   let m;
-  while ((m = re.exec(html))) cards.push({ cls: m[1], href: m[2], title: m[3] });
+  while ((m = re.exec(html))) cards.push({ cls: m[1], href: m[2], title: m[3].replace(/<[^>]*>/g, '') });
   return cards;
+}
+
+// The text a card shows as its title: the Field Notes title for a public card
+// that has one, else the app name.
+export function displayTitle(app) {
+  return app.visibility === 'public' && app.fieldNotes ? app.fieldNotes.title : app.name;
+}
+
+// One rendered card's HTML, found by its card-link href (escaped as rendered).
+export function cardHtml(html, href) {
+  const at = html.indexOf(`<a class="card-link" href="${href}"`);
+  if (at === -1) return null;
+  const start = html.lastIndexOf('<div class="card', at);
+  const end = html.indexOf('</div>\n      </div>', at);
+  return html.slice(start, end + '</div>\n      </div>'.length);
 }
 
 export function unescapeHtml(s) {

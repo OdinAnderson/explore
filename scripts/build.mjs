@@ -109,6 +109,9 @@ function iconSrcError(src) {
   return null;
 }
 
+// Optional Field Notes text (public cards). All three keys, non-empty strings.
+const FIELD_NOTES_KEYS = ['title', 'summary', 'lesson'];
+
 function validate(data) {
   const errors = [];
   const req = (cond, msg) => { if (!cond) errors.push(msg); };
@@ -129,6 +132,19 @@ function validate(data) {
     seenIds.add(app.id);
     req(typeof app.name === 'string' && app.name.length > 0, `${at}: missing name`);
     req(typeof app.description === 'string' && app.description.length > 0, `${at}: missing description`);
+    if (app.fieldNotes !== undefined) {
+      const fn = app.fieldNotes;
+      if (!fn || typeof fn !== 'object' || Array.isArray(fn)) {
+        errors.push(`${at}: fieldNotes must be an object`);
+      } else {
+        for (const k of FIELD_NOTES_KEYS) {
+          req(typeof fn[k] === 'string' && fn[k].length > 0, `${at}: fieldNotes.${k} must be a non-empty string`);
+        }
+        for (const k of Object.keys(fn)) {
+          req(FIELD_NOTES_KEYS.includes(k), `${at}: fieldNotes has unknown field "${k}"`);
+        }
+      }
+    }
     req(typeof app.url === 'string' && app.url.length > 0, `${at}: missing url`);
     // Anything that renders as a working link must be http(s) or a site path,
     // never javascript: or data:. Coming-soon placeholders are never linked.
@@ -174,8 +190,20 @@ function withBase(base, url) {
   return typeof url === 'string' && /^\/(?!\/)/.test(url) ? base + url : url;
 }
 
+// A Field Notes title, verbatim. The part after the first ": " is the subtitle
+// (styled .t-sub); the colon and space stay in the text.
+function renderFieldNotesTitle(title) {
+  const i = title.indexOf(': ');
+  if (i <= 0) return escapeHtml(title);
+  return `${escapeHtml(title.slice(0, i))}<span class="t-sep">:</span> <span class="t-sub">${escapeHtml(title.slice(i + 2))}</span>`;
+}
+
 // ── Render one card ──────────────────────────────────────────────────────────
-function renderCard(app, base = '') {
+// opts.fieldNotes: the Public section passes true, so an app with fieldNotes
+// shows its title, summary and lesson. Without fieldNotes (or in the Private
+// section) the card shows name and description, as before.
+function renderCard(app, base = '', opts = {}) {
+  const notes = opts.fieldNotes && app.fieldNotes ? app.fieldNotes : null;
   const comingSoon = app.status === 'coming-soon';
   // Authenticated coming-soon cards are the public placeholder for private
   // tiles. The oaks loader hides .private-placeholder only after those tiles
@@ -204,12 +232,21 @@ function renderCard(app, base = '') {
     ? `\n          <a class="card-repo" href="https://github.com/${app.repo}" target="_blank" rel="noopener" aria-label="View source on GitHub">\n            ${REPO_SVG}\n            Repo\n          </a>`
     : '';
 
+  const title = notes ? renderFieldNotesTitle(notes.title) : escapeHtml(app.name);
+  const desc = escapeHtml(notes ? notes.summary : app.description);
+  const lesson = notes
+    ? `\n        <blockquote class="card-lesson">
+          <p class="card-lesson-label">The lesson for a small business</p>
+          <p class="card-lesson-text">${escapeHtml(notes.lesson)}</p>
+        </blockquote>`
+    : '';
+
   return `      <div class="${cardClass}"${keepEmojiAttr}${appIdAttr}>
         <a class="card-link" ${linkAttrs}>
           <div class="card-icon">${iconInner}</div>
-          <div class="card-title">${escapeHtml(app.name)}</div>
-          <div class="card-desc">${escapeHtml(app.description)}</div>
-        </a>
+          <div class="card-title">${title}</div>
+          <div class="card-desc">${desc}</div>
+        </a>${lesson}
         <div class="card-footer">
           <span class="tag ${tagClass}">${tagLabel}</span>${wipTag}${repoLink}
           <span class="card-arrow">→</span>
@@ -217,8 +254,8 @@ function renderCard(app, base = '') {
       </div>`;
 }
 
-function renderSection(apps, base = '') {
-  return apps.map(app => renderCard(app, base)).join('\n\n');
+function renderSection(apps, base = '', opts = {}) {
+  return apps.map(app => renderCard(app, base, opts)).join('\n\n');
 }
 
 // The card fields the oaks loader needs. Raw values: the loader renders them
@@ -709,7 +746,7 @@ function build(opts) {
   const base = opts.basePath;
   // %BASE% in the shell (manifest link, icons, service worker registration).
   html = html.replaceAll('%BASE%', base);
-  html = html.replace('<!--APPS:PUBLIC-->', () => renderSection(publicApps, base));
+  html = html.replace('<!--APPS:PUBLIC-->', () => renderSection(publicApps, base, { fieldNotes: true }));
   html = html.replace('<!--APPS:AUTH-->', () => renderSection(authPlaceholders, base));
   html = html.replace(loaderMarker, () => (oaks ? renderOaksLoader(privateApps.length > 0, base) : ''));
 

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import {
   tempDir, runBuild, buildOk, listFiles, read, readApps, writeAppsFixture,
-  SECRET, cardsOf, unescapeHtml,
+  SECRET, cardsOf, unescapeHtml, displayTitle, cardHtml,
 } from './helpers.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -105,7 +105,7 @@ test('default build: public cards and placeholders, newest added first', t => {
     .map(a => ({
       cls: cardClass(a),
       href: a.status === 'coming-soon' ? '#' : a.url,
-      title: a.name,
+      title: displayTitle(a),
     }));
   const got = cardsOf(html).map(c => ({ ...c, href: unescapeHtml(c.href), title: unescapeHtml(c.title) }));
   assert.deepEqual(got, expected);
@@ -135,7 +135,8 @@ test('default build: no private dir, no VERSION, ships the SWA config', t => {
 test('cards sort newest added first, ties broken by later apps.json position', t => {
   const dir = tempDir(t);
   const out = path.join(dir, 'out');
-  const base = readApps().apps.find(a => a.visibility === 'public');
+  // No fieldNotes, so each card shows its own name.
+  const { fieldNotes: _unused, ...base } = readApps().apps.find(a => a.visibility === 'public');
   const card = (id, added) => ({ ...base, id, name: `Card ${id}`, url: `https://${id}.example.net/`, added, updated: added });
   const apps = writeAppsFixture(dir, [
     card('old', '2026-01-01'),
@@ -389,10 +390,13 @@ test('real catalog: Flock Dashboard and Parley are private, WODin and Private To
   for (const out of [azure, oaks]) {
     const html = read(out, 'index.html');
     const cards = cardsOf(html).map(c => ({ ...c, href: unescapeHtml(c.href), title: unescapeHtml(c.title) }));
-    for (const name of ['DeepR', 'Ruin', 'Spacecraft Flight Simulator', 'Galactic Colonization Simulator', 'VRP Offer Modeler']) {
-      assert.ok(cards.some(c => c.title === name && c.cls === 'card'), `${name} is a public live card`);
+    const catalog = readApps().apps;
+    const titleOf = id => displayTitle(catalog.find(a => a.id === id));
+    for (const id of ['deepr', 'ruin', 'spaceship-simulator', 'galactic-colonization-simulator', 'vrp-modeler', 'starship-tracker']) {
+      assert.ok(cards.some(c => c.title === titleOf(id) && c.cls === 'card'), `${id} is a public live card`);
     }
-    assert.ok(cards.some(c => c.title === 'WODin' && c.cls === 'card' && c.href === WODIN_URL), 'WODin links to its GitHub repo');
+    assert.equal(titleOf('wodin'), 'WODin: A Workout App With No Server');
+    assert.ok(cards.some(c => c.title === titleOf('wodin') && c.cls === 'card' && c.href === WODIN_URL), 'WODin links to its GitHub repo');
     assert.ok(cards.some(c => c.title === 'Private Tool' && c.cls === 'card coming-soon private-placeholder' && c.href === '#'));
     assert.ok(!cards.some(c => c.title === FLOCK_NAME));
     assert.ok(!cards.some(c => c.title === PARLEY_NAME));
@@ -545,6 +549,13 @@ test('schema validation rejects bad entries', async t => {
     ['icon src with a hash', [{ ...good, icon: { ...good.icon, src: '/icons/wodin.svg#x' } }], /icon\.src must not have a query or hash/],
     ['icon src names no file', [{ ...good, icon: { ...good.icon, src: '/icons/missing.svg' } }], /icon\.src names no file under icons\//],
     ['bad date', [{ ...good, added: '2026/01/01' }], /invalid added date/],
+    ['fieldNotes not an object', [{ ...good, fieldNotes: 'x' }], /fieldNotes must be an object/],
+    ['fieldNotes array', [{ ...good, fieldNotes: [] }], /fieldNotes must be an object/],
+    ['fieldNotes null', [{ ...good, fieldNotes: null }], /fieldNotes must be an object/],
+    ['fieldNotes missing lesson', [{ ...good, fieldNotes: { title: 't', summary: 's' } }], /fieldNotes\.lesson must be a non-empty string/],
+    ['fieldNotes empty title', [{ ...good, fieldNotes: { title: '', summary: 's', lesson: 'l' } }], /fieldNotes\.title must be a non-empty string/],
+    ['fieldNotes non-string summary', [{ ...good, fieldNotes: { title: 't', summary: 1, lesson: 'l' } }], /fieldNotes\.summary must be a non-empty string/],
+    ['fieldNotes unknown field', [{ ...good, fieldNotes: { title: 't', summary: 's', lesson: 'l', number: '01' } }], /fieldNotes has unknown field "number"/],
     ['null entry', [null], /must be an object/],
   ];
   for (const [name, apps, re] of cases) {
@@ -575,7 +586,7 @@ test('public section is one grid with no group headings', t => {
   assert.ok(!/group-heading|data-group/.test(html), 'no Professional/Personal groups');
   const pub = html.match(/<h2>🌐 Public<\/h2>\s*<div class="grid">([\s\S]*?)<\/section>/)[1];
   const titles = cardsOf(pub).map(c => unescapeHtml(c.title));
-  const expected = readApps().apps.filter(a => a.visibility === 'public').map(a => a.name);
+  const expected = readApps().apps.filter(a => a.visibility === 'public').map(displayTitle);
   assert.deepEqual([...titles].sort(), [...expected].sort());
 });
 
@@ -641,4 +652,159 @@ test('oaks build at /explore: homepage hero background, no pills, rainbow rule o
   const footer = html.slice(html.lastIndexOf('<footer>'), html.lastIndexOf('</footer>'));
   assert.ok(!footer.includes('github.com'), 'no repo link in the footer');
   assert.match(footer, /© 2026 Odin Anderson · Beach Monkey/);
+});
+
+// ── Field Notes cards ────────────────────────────────────────────────────────
+const LESSON_LABEL = 'The lesson for a small business';
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const visibleText = h => unescapeHtml(h.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim());
+
+test('every public live app has Field Notes; schema declares them', () => {
+  const apps = readApps().apps;
+  for (const a of apps.filter(x => x.visibility === 'public' && x.status !== 'coming-soon')) {
+    assert.ok(a.fieldNotes, `${a.id} has fieldNotes`);
+    for (const k of ['title', 'summary', 'lesson']) {
+      assert.equal(typeof a.fieldNotes[k], 'string', `${a.id} fieldNotes.${k}`);
+      assert.ok(a.fieldNotes[k].length > 0);
+    }
+    assert.ok(!a.fieldNotes.lesson.startsWith(LESSON_LABEL), `${a.id}: lesson text excludes the label`);
+  }
+  const schema = JSON.parse(readFileSync(path.join(ROOT, 'apps.schema.json'), 'utf8'));
+  const fn = schema.$defs.app.properties.fieldNotes;
+  assert.ok(fn, 'schema declares fieldNotes');
+  assert.ok(!schema.$defs.app.required.includes('fieldNotes'), 'fieldNotes is optional');
+  assert.deepEqual([...fn.required].sort(), ['lesson', 'summary', 'title']);
+  assert.equal(fn.additionalProperties, false);
+  for (const k of ['title', 'summary', 'lesson']) {
+    assert.equal(fn.properties[k].type, 'string');
+    assert.equal(fn.properties[k].minLength, 1);
+  }
+});
+
+test('public cards render Field Notes title, summary and lesson; no field note number', t => {
+  const dir = tempDir(t);
+  for (const [target, base] of [['azure', ''], ['oaks', '/explore']]) {
+    const out = path.join(dir, target);
+    buildOk(t, ['--out', out, '--target', target, ...(base ? ['--base-path', base] : [])]);
+    const html = read(out, 'index.html');
+    assert.match(html, /<section class="public-apps">\s*<h2>🌐 Public<\/h2>\s*<div class="grid">/);
+    assert.ok(!/Field note/i.test(html.replace(/Field Notes/g, '')), `${target}: no "Field note" label`);
+
+    for (const a of readApps().apps.filter(x => x.visibility === 'public' && x.fieldNotes)) {
+      const card = cardHtml(html, esc(a.url));
+      assert.ok(card, `${target}: ${a.id} card found`);
+      const { title, summary, lesson } = a.fieldNotes;
+      const i = title.indexOf(': ');
+      assert.ok(card.includes(`<div class="card-title">${esc(title.slice(0, i))}<span class="t-sep">:</span> <span class="t-sub">${esc(title.slice(i + 2))}</span></div>`),
+        `${target}: ${a.id} title split into name and violet subtitle`);
+      assert.ok(card.includes(`<div class="card-desc">${esc(summary)}</div>`), `${target}: ${a.id} summary replaces description`);
+      if (summary !== a.description) assert.ok(!card.includes(esc(a.description)), `${target}: ${a.id} old description not shown`);
+      assert.ok(card.includes(`<blockquote class="card-lesson">\n          <p class="card-lesson-label">${LESSON_LABEL}</p>\n          <p class="card-lesson-text">${esc(lesson)}</p>\n        </blockquote>`),
+        `${target}: ${a.id} lesson pull quote`);
+      // Lesson sits after the card link, before the footer; footer keeps badge, repo and arrow.
+      assert.ok(card.indexOf('</a>') < card.indexOf('card-lesson') && card.indexOf('card-lesson') < card.indexOf('card-footer'));
+      assert.match(card, /<span class="tag tag-public">Public<\/span>/);
+      assert.match(card, /<span class="card-arrow">→<\/span>/);
+      assert.equal(card.includes('class="card-repo"'), Boolean(a.repo), `${target}: ${a.id} repo link iff repo`);
+      assert.ok(!/card-open|Open\s*<span/.test(card), `${target}: no "Open →" link`);
+      assert.ok(!/fn-num|\bField note \d/.test(card));
+      assert.ok(!/\b0[1-7]\b/.test(visibleText(card)), `${target}: ${a.id} no note number`);
+      if (a.icon.src) {
+        assert.ok(card.includes(`<img class="card-favicon" src="${base}${a.icon.src}" alt="">`), `${target}: ${a.id} vendored icon`);
+      }
+      assert.equal(/^<div class="card"[^>]*\bdata-keep-emoji\b/.test(card), a.icon.favicon === 'never' || Boolean(a.icon.src));
+    }
+
+    // Private section keeps the compact card: no Field Notes markup there.
+    const priv = html.slice(html.indexOf('<section class="private-apps"'), html.indexOf('</section>', html.indexOf('<section class="private-apps"')));
+    assert.ok(!priv.includes('card-lesson') && !priv.includes('t-sub'), `${target}: private section unchanged`);
+    assertOnePrivateSection(html, target);
+  }
+});
+
+test('Ruin uses its Field Notes and no longer mentions Telegram on the page', t => {
+  const out = tempDir(t);
+  buildOk(t, ['--out', out]);
+  const ruin = readApps().apps.find(a => a.id === 'ruin');
+  assert.equal(ruin.fieldNotes.title, 'Ruin: The Dark Chronicler');
+  assert.equal(ruin.description, ruin.fieldNotes.summary);
+  assert.ok(!/telegram/i.test(ruin.description));
+  assert.ok(!ruin.tags.includes('telegram'));
+  assert.equal(ruin.url, 'https://web.telegram.org/k/#@OdinRuinBot', 'url unchanged for now');
+  const card = cardHtml(read(out, 'index.html'), esc(ruin.url));
+  assert.ok(card, 'Ruin card found');
+  assert.ok(!/telegram/i.test(visibleText(card)), 'no Telegram wording in the card text');
+  assert.ok(!card.includes('class="card-repo"'), 'Ruin has no repo link');
+});
+
+test('a public app without Field Notes falls back to name and description, no lesson', t => {
+  const dir = tempDir(t);
+  const out = path.join(dir, 'out');
+  const plainApp = {
+    id: 'plain', name: 'Plain <Tool> & Co', description: 'Just a "description".',
+    url: 'https://plain.example.net/', repo: null, icon: { emoji: '🧪', favicon: 'auto' },
+    tags: [], status: 'live', visibility: 'public', added: '2026-12-01', updated: '2026-12-01',
+  };
+  const noted = {
+    ...plainApp, id: 'noted', url: 'https://noted.example.net/', added: '2026-11-01',
+    fieldNotes: { title: 'A <b>bold</b> & name: the "sub" title', summary: 'S <i>x</i> & y', lesson: 'L <script>alert(1)</script>' },
+  };
+  const apps = writeAppsFixture(dir, [plainApp, noted]);
+  buildOk(t, ['--out', out, '--apps', apps]);
+  const html = read(out, 'index.html');
+
+  const plain = cardHtml(html, 'https://plain.example.net/');
+  assert.ok(plain.includes('<div class="card-title">Plain &lt;Tool&gt; &amp; Co</div>'));
+  assert.ok(plain.includes('<div class="card-desc">Just a &quot;description&quot;.</div>'));
+  assert.ok(!plain.includes('card-lesson'), 'no lesson without fieldNotes');
+  assert.ok(!plain.includes('t-sub'));
+
+  // Every Field Notes string is escaped.
+  const card = cardHtml(html, 'https://noted.example.net/');
+  assert.ok(card.includes('<div class="card-title">A &lt;b&gt;bold&lt;/b&gt; &amp; name<span class="t-sep">:</span> <span class="t-sub">the &quot;sub&quot; title</span></div>'));
+  assert.ok(card.includes('<div class="card-desc">S &lt;i&gt;x&lt;/i&gt; &amp; y</div>'));
+  assert.ok(card.includes('<p class="card-lesson-text">L &lt;script&gt;alert(1)&lt;/script&gt;</p>'));
+  assert.ok(!html.includes('<script>alert(1)'));
+  assert.deepEqual(cardsOf(html).map(c => unescapeHtml(c.title)), ['Plain <Tool> & Co', 'A <b>bold</b> & name: the "sub" title']);
+});
+
+test('a title without ": " renders whole in the title color', t => {
+  const dir = tempDir(t);
+  const out = path.join(dir, 'out');
+  const app = {
+    ...readApps().apps.find(a => a.id === 'deepr'),
+    fieldNotes: { title: 'No subtitle here', summary: 's', lesson: 'l' },
+  };
+  buildOk(t, ['--out', out, '--apps', writeAppsFixture(dir, [app])]);
+  assert.ok(read(out, 'index.html').includes('<div class="card-title">No subtitle here</div>'));
+});
+
+test('Field Notes on a private tile never reach the public page or tiles.json', t => {
+  const dir = tempDir(t);
+  const out = path.join(dir, 'out');
+  const secret = { ...SECRET, fieldNotes: { title: 'Zq7x note: hidden', summary: 'zq7x summary', lesson: 'zq7x lesson' } };
+  buildOk(t, ['--out', out, '--target', 'oaks', '--apps', writeAppsFixture(dir, [...readApps().apps, secret])]);
+  assert.ok(!read(out, 'index.html').includes('zq7x'));
+  const tile = JSON.parse(read(out, 'private/tiles.json')).tiles.find(x => x.id === SECRET.id);
+  assert.deepEqual(Object.keys(tile).sort(), ['description', 'icon', 'id', 'name', 'repo', 'status', 'tags', 'url']);
+});
+
+test('public grid is two columns, one on phones; lesson is a pull quote; private grid unchanged', t => {
+  const out = tempDir(t);
+  buildOk(t, ['--out', out]);
+  const html = read(out, 'index.html');
+  const css = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+  assert.match(css, /\.grid \{\s*display: grid;\s*grid-template-columns: repeat\(auto-fill, minmax\(260px, 1fr\)\);/, 'base grid unchanged');
+  assert.match(css, /\.public-apps \.grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
+  assert.match(css, /@media \(max-width: 820px\) \{\s*\.public-apps \.grid \{ grid-template-columns: 1fr; \}/);
+  const lesson = css.match(/\.card-lesson \{([^}]*)\}/)[1];
+  assert.match(lesson, /margin: auto 0 0;/);
+  assert.match(lesson, /background: transparent;/);
+  assert.match(lesson, /border-left: 3px solid var\(--amber\);/);
+  assert.match(lesson, /border-radius: 0;/);
+  assert.match(lesson, /padding: \.1rem 0 \.1rem 1rem;/);
+  assert.match(css, /\.card-lesson-text \{[^}]*font-style: italic;/);
+  assert.match(css, /\.card-lesson-label \{[^}]*color: var\(--amber\);[^}]*\}/);
+  assert.match(css, /\.card-title \.t-sub \{ color: var\(--violet-h\); font-weight: 500; \}/);
+  assert.ok(!/\.private-apps \.grid/.test(css), 'no private grid override');
 });
