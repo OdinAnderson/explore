@@ -11,7 +11,7 @@
         "summary": "Ask one AI model a hard question and you get one confident answer. I built DeepR to compare models and test mixture-of-experts patterns. It's a deep research assistant with three decision frameworks. In Council, several models answer and a chairman sums up where they agree and disagree. DxO passes the question through a researcher, critic, expert and analyst in turn. In Adversarial Debate, an advocate and a challenger argue it out before an arbiter rules.",
         "lesson": "For a decision that matters, don't take the first answer. Get the best case, then the strongest objection, then decide. The models can argue, but the final call is still yours."
       },
-      "url": "https://ambitious-ground-04dc9da1e.2.azurestaticapps.net/",
+      "url": "https://beachmonkey.ai/deepr/",
       "repo": "OdinAnderson/DeepR",
       "icon": { "emoji": "🐋", "favicon": "auto" },
       "tags": ["research", "ai"],
