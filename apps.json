@@ -6,6 +6,11 @@
       "id": "deepr",
       "name": "DeepR",
       "description": "Deep research assistant and AI Decision Frameworks (Council, DxO, Adversarial Debate) for comparing models and testing mixture-of-experts patterns.",
+      "fieldNotes": {
+        "title": "DeepR: Make the Models Argue",
+        "summary": "Ask one AI model a hard question and you get one confident answer. I built DeepR to compare models and test mixture-of-experts patterns. It's a deep research assistant with three decision frameworks. In Council, several models answer and a chairman sums up where they agree and disagree. DxO passes the question through a researcher, critic, expert and analyst in turn. In Adversarial Debate, an advocate and a challenger argue it out before an arbiter rules.",
+        "lesson": "For a decision that matters, don't take the first answer. Get the best case, then the strongest objection, then decide. The models can argue, but the final call is still yours."
+      },
       "url": "https://ambitious-ground-04dc9da1e.2.azurestaticapps.net/",
       "repo": "OdinAnderson/DeepR",
       "icon": { "emoji": "🐋", "favicon": "auto" },
@@ -18,11 +23,16 @@
     {
       "id": "ruin",
       "name": "Ruin",
-      "description": "The Dark Chronicler — the Telegram AI who inscribes your tales with blood on vellum.",
+      "description": "Ruin was born during a Dry January, when I wanted a way to complain about it that was tragically epic. It's a chatbot that takes your story, however small the suffering, and retells it dark, \"inscribed with blood on vellum.\" It's almost all voice with one narrow job, so you know what it's for from the first message. Nobody's going to ask it for the weather.",
+      "fieldNotes": {
+        "title": "Ruin: The Dark Chronicler",
+        "summary": "Ruin was born during a Dry January, when I wanted a way to complain about it that was tragically epic. It's a chatbot that takes your story, however small the suffering, and retells it dark, \"inscribed with blood on vellum.\" It's almost all voice with one narrow job, so you know what it's for from the first message. Nobody's going to ask it for the weather.",
+        "lesson": "A chatbot's persona is a design decision. A bot that sounds like your business and has one clear job is easier to trust than a general assistant that tries to do everything."
+      },
       "url": "https://web.telegram.org/k/#@OdinRuinBot",
       "repo": null,
       "icon": { "emoji": "🩸", "favicon": "never" },
-      "tags": ["telegram", "storytelling"],
+      "tags": ["storytelling"],
       "status": "live",
       "visibility": "public",
       "added": "2026-05-15",
@@ -32,6 +42,11 @@
       "id": "spaceship-simulator",
       "name": "Spacecraft Flight Simulator",
       "description": "Interactive orbital mechanics simulator with real-time telemetry charts and mission controls.",
+      "fieldNotes": {
+        "title": "Spacecraft Flight Simulator: From a Chat to a Flight Plan",
+        "summary": "Project Hail Mary got me curious about the brachistochrone: accelerate halfway, flip, and decelerate the rest of the way. A long AI chat turned into requirements, and Claude Code turned those into this simulator. Pick a destination and an engine to see your speed, the travel time, and how much time passes back home. The biggest surprise was that thrusting at 1 g gives the ship its own gravity.",
+        "lesson": "If your product involves tradeoffs, like price against speed, let customers change the inputs themselves."
+      },
       "url": "https://beachmonkey-ai.github.io/spaceship-simulator/",
       "repo": "BeachMonkey-AI/spaceship-simulator",
       "icon": { "emoji": "🛸", "favicon": "auto" },
@@ -45,6 +60,11 @@
       "id": "galactic-colonization-simulator",
       "name": "Galactic Colonization Simulator",
       "description": "Tune von Neumann probe physics and civilization timing, watch the Fermi paradox verdict flip.",
+      "fieldNotes": {
+        "title": "Galactic Colonization Simulator: So Where Is Everybody?",
+        "summary": "This started as a long AI chat about modeling extraterrestrial life, from evolution rates to expansion and colonization, and became a dashboard. It tests one answer to the Fermi paradox. Self-copying probes could fill the galaxy in a few million years, so why is the sky silent? You tune the probes and how often civilizations appear, run it, and get a verdict on why nobody's out there. Every setting is saved in the link, so any scenario can be shared.",
+        "lesson": "You don't need to know what to build before you start. Talk the problem through with an AI until you can say what you want, have it write the requirements, and hand those to a builder."
+      },
       "url": "https://beachmonkey-ai.github.io/galactic-colonization-simulator/",
       "repo": "BeachMonkey-AI/galactic-colonization-simulator",
       "icon": { "emoji": "🌌", "favicon": "auto" },
@@ -58,6 +78,11 @@
       "id": "starship-tracker",
       "name": "Starship Fleet Tracker",
       "description": "Where every Starship V2 and V3 ship and booster stands, from first stacking to launch.",
+      "fieldNotes": {
+        "title": "Starship Fleet Tracker: A Starship View You Can Trust",
+        "summary": "I'm a SpaceX fan and couldn't find one view of where every Starship stood, so I built one. Every Starship and booster gets a line drawn to scale, from first stacking to launch. Regularly my agents keep it current, but nothing gets plotted unless its quote checks out at two independent sources or one official one.",
+        "lesson": "Validation, not the visuals: decide up front what an agent has to prove before anything lands on your page."
+      },
       "url": "https://beachmonkey-ai.github.io/starship-tracker/",
       "repo": "BeachMonkey-AI/starship-tracker",
       "icon": { "emoji": "🚀", "favicon": "never", "src": "/icons/starship-tracker.svg" },
@@ -71,6 +96,11 @@
       "id": "vrp-modeler",
       "name": "VRP Offer Modeler",
       "description": "Model a Voluntary Retirement Program offer — compare stay vs. layoff vs. VRP and find your personal take/stay breakpoint.",
+      "fieldNotes": {
+        "title": "VRP Offer Modeler: Is the Package Enough?",
+        "summary": "I retired from Microsoft under its voluntary retirement program, and I built this tool to think that decision through. Then I shared it in case it helps others. It compares staying, getting laid off and taking the offer side by side. It also works out the payout where taking the package equals staying, so \"is this enough?\" becomes a number you can check. Everything runs in your browser and nothing leaves the tab. It's a thinking tool, not financial advice.",
+        "lesson": "A useful decision tool can be one page, with no server and no sign-in. If your customers face a take-it-or-leave-it choice, like leasing versus buying, build a calculator around the breakpoint and show the assumptions."
+      },
       "url": "https://beachmonkey-ai.github.io/vrp-modeler/",
       "repo": "BeachMonkey-AI/vrp-modeler",
       "icon": { "emoji": "💰", "favicon": "auto" },
@@ -84,6 +114,11 @@
       "id": "wodin",
       "name": "WODin",
       "description": "Workout display tool — turns a planned workout into a phone page the athlete logs against.",
+      "fieldNotes": {
+        "title": "WODin: A Workout App With No Server",
+        "summary": "I got tired of getting my training plan as text, taking notes by hand while I trained, and retyping it all for my coach. Now an agent writes the workout, it opens on my phone already filled in and works offline, and what I actually did goes straight back. There's no server, because the workout travels inside the link. My AI coach's feedback got better because it sees exactly what I did, with nothing lost in retyping.",
+        "lesson": "Swap the workout for a job checklist. An agent sends the crew the day's work, they log it on a phone with no signal, and the results flow back, with no custom app needed."
+      },
       "url": "https://github.com/BeachMonkey-AI/WODin",
       "repo": "BeachMonkey-AI/WODin",
       "icon": { "emoji": "🏋️", "favicon": "never", "src": "/icons/wodin.svg" },

@@ -30,7 +30,26 @@
         "description": {
           "type": "string",
           "minLength": 1,
-          "description": "One sentence. The card has no room for two."
+          "description": "Short description. Public cards show fieldNotes.summary instead when fieldNotes is set; private tiles and placeholders always show this."
+        },
+        "fieldNotes": {
+          "type": "object",
+          "description": "Optional Field Notes text for a public card. When set, the card shows title, summary and lesson in place of name and description. All three are required and copied verbatim from the approved text; the page renders the \"The lesson for a small business\" label itself.",
+          "required": ["title", "summary", "lesson"],
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Card title, e.g. \"DeepR: Make the Models Argue\". The part after the first \": \" renders in the subtitle color."
+            },
+            "summary": { "type": "string", "minLength": 1 },
+            "lesson": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The lesson text only, without the \"The lesson for a small business:\" label."
+            }
+          }
         },
         "url": {
           "type": "string",
