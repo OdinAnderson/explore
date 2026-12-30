@@ -465,7 +465,7 @@ test('WODin card uses the vendored /icons/wodin.svg, not the emoji, in both targ
 
   for (const [label, out] of [['azure', azure], ['oaks', oaks]]) {
     const html = read(out, 'index.html');
-    const card = html.match(/<div class="card stamped"([^>]*)>\s*<a class="card-link" href="https:\/\/github\.com\/BeachMonkey-AI\/WODin"[^>]*>\s*<div class="thumb">[\s\S]*?<\/div>\s*<div class="stamp-head">\s*<div class="stamp-title"><div class="card-icon">([\s\S]*?)<\/div>/);
+    const card = html.match(/<div class="card stamped"([^>]*)>\s*<a class="card-link" href="https:\/\/github\.com\/BeachMonkey-AI\/WODin"[^>]*>\s*<div class="stamp-head">\s*<div class="stamp-title"><div class="card-icon">([\s\S]*?)<\/div>/);
     assert.ok(card, `${label}: WODin card found`);
     assert.match(card[1], /\bdata-keep-emoji\b/, `${label}: WODin card keeps its icon (no favicon swap)`);
     assert.equal(card[2], '<img class="card-favicon" src="/icons/wodin.svg" alt="">', `${label}: card icon is the vendored image`);
@@ -728,10 +728,11 @@ test('public cards render Field Notes title, summary and lesson; no field note n
       const { title, summary, lesson } = a.fieldNotes;
       const i = title.indexOf(': ');
       if (a.preview) {
-        // Stamp first, inside the card link; then the icon inline beside the
-        // name, the subtitle under it; the heading's text is the full title.
-        const stamp = card.match(/<a class="card-link"[^>]*>\s*<div class="thumb">\s*<picture>([\s\S]*?)<\/picture>\s*<\/div>\s*<div class="stamp-head">/);
-        assert.ok(stamp, `${target}: ${a.id} stamp is the first thing in the card link`);
+        // Heading first in the card link (icon inline beside the name, the
+        // subtitle under it; its text is the full title), then the stamp,
+        // still inside the link, then the summary.
+        const stamp = card.match(/<a class="card-link"[^>]*>\s*<div class="stamp-head">[\s\S]*?\n          <\/div>\s*<div class="thumb">\s*<picture>([\s\S]*?)<\/picture>\s*<\/div>\s*<div class="card-desc">/);
+        assert.ok(stamp, `${target}: ${a.id} heading, then stamp, then summary inside the card link`);
         assert.ok(stamp[1].includes(`<source media="(max-width: 600px)" srcset="${base}${a.preview.phone}" type="image/webp">`), `${target}: ${a.id} phone crop on narrow screens`);
         if (a.preview.tablet) {
           assert.ok(stamp[1].includes(`<source media="(max-width: 820px)" srcset="${base}${a.preview.tablet}" type="image/webp">`), `${target}: ${a.id} tablet crop`);
@@ -965,18 +966,24 @@ test('public grid is two columns, one on phones; lesson is a pull quote; private
   assert.match(css, /\.public-apps \.card-title:has\(> \.t-sub\) \{ display: contents; \}/);
   assert.match(css, /\.public-apps \.card-title \.t-name \{ grid-column: 2; grid-row: 1; align-self: center;/);
   assert.match(css, /\.public-apps \.card-title \.t-sub \{ grid-column: 1 \/ -1; grid-row: 2;/);
-  // Preview stamp (E3): stamp left, 132x88 on desktop, 104x74 at max-width 820px.
-  assert.match(css, /\.public-apps \.card\.stamped \{ grid-template-columns: 132px minmax\(0, 1fr\);/);
-  assert.match(css, /\.public-apps \.card\.stamped \.thumb \{ grid-column: 1; grid-row: 1;[^}]*width: 132px; height: 88px;[^}]*border-radius: 8px; overflow: hidden;/);
+  // Preview stamp: heading left, stamp right, both top-aligned in row 1;
+  // 132x88 on desktop, 104x74 at max-width 820px, hidden at max-width 600px
+  // (one full-width column, no leftover gap).
+  assert.match(css, /\.public-apps \.card\.stamped \{ grid-template-columns: minmax\(0, 1fr\) 132px;[^}]*column-gap: 1\.25rem;/);
+  assert.match(css, /\.public-apps \.card\.stamped \.thumb \{ grid-column: 2; grid-row: 1;[^}]*width: 132px; height: 88px;[^}]*border-radius: 8px; overflow: hidden;[^}]*align-self: start;/);
   assert.match(css, /\.public-apps \.card\.stamped \.thumb img \{[^}]*object-fit: cover; object-position: top left; \}/);
-  assert.match(css, /\.public-apps \.card\.stamped \.stamp-head \{ grid-column: 2; grid-row: 1;/);
+  assert.match(css, /\.public-apps \.card\.stamped \.stamp-head \{ grid-column: 1; grid-row: 1; align-self: start;/);
+  assert.ok(!/\.public-apps \.card\.stamped \.(?:thumb|stamp-head) \{[^}]*align-self: center/.test(css), 'stamp and heading are not centered');
   assert.match(css, /\.public-apps \.card\.stamped \.card-icon \{ flex: 0 0 36px; width: 36px; height: 36px;/);
   assert.match(css, /\.public-apps \.card\.stamped \.stamp-head \.t-sub \{ color: var\(--violet-h\);/);
   for (const k of ['card-desc', 'card-lesson', 'card-footer']) {
     assert.match(css, new RegExp(`\\.public-apps \\.card\\.stamped \\.${k} \\{ grid-column: 1 \\/ -1;`), `${k} runs full width`);
   }
-  assert.match(css, /@media \(max-width: 820px\) \{\s*\.public-apps \.card\.stamped \{ grid-template-columns: 104px minmax\(0, 1fr\); \}\s*\.public-apps \.card\.stamped \.thumb \{ width: 104px; height: 74px; \}/);
+  assert.match(css, /@media \(max-width: 820px\) \{\s*\.public-apps \.card\.stamped \{ grid-template-columns: minmax\(0, 1fr\) 104px; \}\s*\.public-apps \.card\.stamped \.thumb \{ width: 104px; height: 74px; \}/);
+  assert.match(css, /@media \(max-width: 600px\) \{\s*\.public-apps \.card\.stamped \{ grid-template-columns: minmax\(0, 1fr\); column-gap: 0; \}\s*\.public-apps \.card\.stamped \.thumb \{ display: none; \}/, 'phones hide the stamp; heading uses the full width');
+  assert.ok(!/\.public-apps \.card\.stamped \.thumb \{[^}]*width: (?:[0-9]|[1-9][0-9]|10[0-3])px/.test(css), 'no stamp smaller than 104px wide');
   assert.match(css, /@media \(max-width: 600px\) \{[^@]*\.public-apps \.card\.stamped \.card-icon \{[^}]*width: 28px; height: 28px;/);
+  assert.match(css, /\.public-apps \.card\.stamped \.card-desc \{ grid-column: 1 \/ -1; grid-row: 2; margin-top: 1rem; \}/, 'space above the story');
   assert.ok(!/\.private-apps \.grid/.test(css), 'no private grid override');
   assert.ok(!/\.private-apps \.card/.test(css), 'no private card override');
 });

@@ -313,16 +313,17 @@ function renderCard(app, base = '', opts = {}) {
         </blockquote>`
     : '';
 
-  // Postage-stamp layout (public section only): the screenshot sits on the
-  // left inside the card link; the icon sits inline beside the name and the
-  // subtitle sits under it. A card without a preview keeps the icon-only
-  // layout below, byte for byte.
+  // Postage-stamp layout (public section only): the heading comes first, the
+  // icon inline beside the name and the subtitle under it; the screenshot
+  // follows inside the card link and the CSS places it to the heading's
+  // right. A card without a preview keeps the icon-only layout below, byte
+  // for byte.
   const stamped = opts.fieldNotes && app.preview && app.visibility === 'public' && !comingSoon;
   if (stamped) {
     return `      <div class="${cardClass} stamped"${keepEmojiAttr}${appIdAttr}>
         <a class="card-link" ${linkAttrs}>
-          ${renderPreview(app, base)}
           ${renderStampHead(notes ? notes.title : app.name, iconInner)}
+          ${renderPreview(app, base)}
           <div class="card-desc">${desc}</div>
         </a>${lesson}
         <div class="card-footer">

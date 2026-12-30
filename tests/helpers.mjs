@@ -76,11 +76,12 @@ export const SECRET = {
 // The card titles and hrefs rendered into an index.html, in order. A title's
 // inline markup (the Field Notes .t-name/.t-sep/.t-sub spans) is stripped, so title is
 // the escaped visible text. Both layouts count: the icon-only card (icon, then
-// .card-title) and the stamped card (preview stamp, then .stamp-head with the
-// icon inline beside the name; its whitespace collapses to one space).
+// .card-title) and the stamped card (.stamp-head with the icon inline beside
+// the name, then the preview stamp; the heading's whitespace collapses to one
+// space).
 export function cardsOf(html) {
   const cards = [];
-  const re = /<div class="(card[^"]*)"[^>]*>\s*<a class="card-link" href="([^"]*)"[^>]*>\s*(?:<div class="card-icon">[\s\S]*?<\/div>\s*<div class="card-title">([\s\S]*?)<\/div>|<div class="thumb">\s*<picture>[\s\S]*?<\/picture>\s*<\/div>\s*<div class="stamp-head">\s*<div class="stamp-title"><div class="card-icon">[\s\S]*?<\/div>([\s\S]*?)\n\s*<\/div>)/g;
+  const re = /<div class="(card[^"]*)"[^>]*>\s*<a class="card-link" href="([^"]*)"[^>]*>\s*(?:<div class="card-icon">[\s\S]*?<\/div>\s*<div class="card-title">([\s\S]*?)<\/div>|<div class="stamp-head">\s*<div class="stamp-title"><div class="card-icon">[\s\S]*?<\/div>([\s\S]*?)\n\s*<\/div>\s*<div class="thumb">\s*<picture>[\s\S]*?<\/picture>\s*<\/div>)/g;
   let m;
   while ((m = re.exec(html))) {
     const title = m[3] !== undefined
