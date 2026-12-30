@@ -75,13 +75,25 @@ export const SECRET = {
 
 // The card titles and hrefs rendered into an index.html, in order. A title's
 // inline markup (the Field Notes .t-name/.t-sep/.t-sub spans) is stripped, so title is
-// the escaped visible text.
+// the escaped visible text. Both layouts count: the icon-only card (icon, then
+// .card-title) and the stamped card (preview stamp, then .stamp-head with the
+// icon inline beside the name; its whitespace collapses to one space).
 export function cardsOf(html) {
   const cards = [];
-  const re = /<div class="(card[^"]*)"[^>]*>\s*<a class="card-link" href="([^"]*)"[^>]*>\s*<div class="card-icon">[\s\S]*?<\/div>\s*<div class="card-title">([\s\S]*?)<\/div>/g;
+  const re = /<div class="(card[^"]*)"[^>]*>\s*<a class="card-link" href="([^"]*)"[^>]*>\s*(?:<div class="card-icon">[\s\S]*?<\/div>\s*<div class="card-title">([\s\S]*?)<\/div>|<div class="thumb">\s*<picture>[\s\S]*?<\/picture>\s*<\/div>\s*<div class="stamp-head">\s*<div class="stamp-title"><div class="card-icon">[\s\S]*?<\/div>([\s\S]*?)\n\s*<\/div>)/g;
   let m;
-  while ((m = re.exec(html))) cards.push({ cls: m[1], href: m[2], title: m[3].replace(/<[^>]*>/g, '') });
+  while ((m = re.exec(html))) {
+    const title = m[3] !== undefined
+      ? m[3].replace(/<[^>]*>/g, '')
+      : m[4].replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+    cards.push({ cls: m[1], href: m[2], title });
+  }
   return cards;
+}
+
+// A copy of the catalog's apps with every preview removed (icon-only cards).
+export function withoutPreviews(apps) {
+  return apps.map(({ preview: _unused, ...rest }) => rest);
 }
 
 // The text a card shows as its title: the Field Notes title for a public card
