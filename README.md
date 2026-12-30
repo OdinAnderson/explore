@@ -46,7 +46,7 @@ Public cards are Field Notes cards, two to a row on desktop and one on phones. A
 
 ### Preview stamps
 
-A public card with a `preview` shows a small screenshot, a postage stamp, at its top left: 132x88 px on desktop and 104x74 px at 820px wide and below. To its right, the card icon sits inline beside the name, with the violet subtitle under it; the summary, lesson and footer run full width below. The stamp is inside the card link, so the whole card still opens the app. A public card without `preview` keeps the icon-only layout. Private tiles and the coming-soon placeholder never show a stamp, and the build rejects `preview` on a non-public entry. Every public live app currently has a preview.
+A public card with a `preview` shows a small screenshot, a postage stamp, at its top right: 132x88 px on desktop and 104x74 px at 820px wide and below. To its left, top-aligned with the stamp, the card icon sits inline beside the name, with the violet subtitle under it; the summary, lesson and footer run full width below. On phones, 600px wide and below, the stamp is hidden and the heading takes the full card width. The stamp is inside the card link, so the whole card still opens the app. A public card without `preview` keeps the icon-only layout. Private tiles and the coming-soon placeholder never show a stamp, and the build rejects `preview` on a non-public entry. Every public live app currently has a preview.
 
 `preview` holds same-origin WebP paths under `/previews/`, naming files in `previews/` (checked at build time):
 
