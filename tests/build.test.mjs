@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import {
   tempDir, runBuild, buildOk, listFiles, read, readApps, writeAppsFixture,
-  SECRET, cardsOf, unescapeHtml, displayTitle, cardHtml,
+  SECRET, cardsOf, unescapeHtml, displayTitle, cardHtml, withoutPreviews,
 } from './helpers.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -34,8 +34,18 @@ function cardClass(app) {
     'card',
     app.status === 'coming-soon' ? 'coming-soon' : '',
     app.status === 'coming-soon' && app.visibility === 'authenticated' ? 'private-placeholder' : '',
+    hasStamp(app) ? 'stamped' : '',
   ].filter(Boolean).join(' ');
 }
+
+// Public, non-placeholder cards with a preview get the postage-stamp layout.
+function hasStamp(app) {
+  return app.visibility === 'public' && app.status !== 'coming-soon' && Boolean(app.preview);
+}
+
+const PREVIEW_KEYS = ['desktop', 'tablet', 'phone'];
+const previewPathsOf = apps => [...new Set(apps.filter(hasStamp)
+  .flatMap(a => PREVIEW_KEYS.map(k => a.preview[k]).filter(Boolean)))].sort();
 
 function assertNoRealPrivate(dir, files, label) {
   for (const f of files) {
@@ -125,6 +135,9 @@ test('default build: no private dir, no VERSION, ships the SWA config', t => {
     'icons/favicon.svg', 'icons/favicon-32.png', 'icons/apple-touch-icon.png']) {
     assert.ok(files.includes(f), `${f} is emitted`);
   }
+  // Exactly the preview files public cards name, nothing else under previews/.
+  assert.deepEqual(files.filter(f => f.startsWith('previews/')).map(f => '/' + f),
+    previewPathsOf(readApps().apps));
   assertNoHub(out, files, 'default build');
   assertNoRealPrivate(out, files, 'default build');
   assert.equal(loaderScript(read(out, 'index.html')), null);
@@ -393,10 +406,10 @@ test('real catalog: Flock Dashboard and Parley are private, WODin and Private To
     const catalog = readApps().apps;
     const titleOf = id => displayTitle(catalog.find(a => a.id === id));
     for (const id of ['deepr', 'ruin', 'spaceship-simulator', 'galactic-colonization-simulator', 'vrp-modeler', 'starship-tracker']) {
-      assert.ok(cards.some(c => c.title === titleOf(id) && c.cls === 'card'), `${id} is a public live card`);
+      assert.ok(cards.some(c => c.title === titleOf(id) && c.cls === 'card stamped'), `${id} is a public live card with a preview stamp`);
     }
     assert.equal(titleOf('wodin'), 'WODin: A Workout App With No Server');
-    assert.ok(cards.some(c => c.title === titleOf('wodin') && c.cls === 'card' && c.href === WODIN_URL), 'WODin links to its GitHub repo');
+    assert.ok(cards.some(c => c.title === titleOf('wodin') && c.cls === 'card stamped' && c.href === WODIN_URL), 'WODin links to its GitHub repo');
     assert.ok(cards.some(c => c.title === 'Private Tool' && c.cls === 'card coming-soon private-placeholder' && c.href === '#'));
     assert.ok(!cards.some(c => c.title === FLOCK_NAME));
     assert.ok(!cards.some(c => c.title === PARLEY_NAME));
@@ -452,7 +465,7 @@ test('WODin card uses the vendored /icons/wodin.svg, not the emoji, in both targ
 
   for (const [label, out] of [['azure', azure], ['oaks', oaks]]) {
     const html = read(out, 'index.html');
-    const card = html.match(/<div class="card"([^>]*)>\s*<a class="card-link" href="https:\/\/github\.com\/BeachMonkey-AI\/WODin"[^>]*>\s*<div class="card-icon">([\s\S]*?)<\/div>/);
+    const card = html.match(/<div class="card stamped"([^>]*)>\s*<a class="card-link" href="https:\/\/github\.com\/BeachMonkey-AI\/WODin"[^>]*>\s*<div class="thumb">[\s\S]*?<\/div>\s*<div class="stamp-head">\s*<div class="stamp-title"><div class="card-icon">([\s\S]*?)<\/div>/);
     assert.ok(card, `${label}: WODin card found`);
     assert.match(card[1], /\bdata-keep-emoji\b/, `${label}: WODin card keeps its icon (no favicon swap)`);
     assert.equal(card[2], '<img class="card-favicon" src="/icons/wodin.svg" alt="">', `${label}: card icon is the vendored image`);
@@ -557,7 +570,19 @@ test('schema validation rejects bad entries', async t => {
     ['fieldNotes non-string summary', [{ ...good, fieldNotes: { title: 't', summary: 1, lesson: 'l' } }], /fieldNotes\.summary must be a non-empty string/],
     ['fieldNotes unknown field', [{ ...good, fieldNotes: { title: 't', summary: 's', lesson: 'l', number: '01' } }], /fieldNotes has unknown field "number"/],
     ['null entry', [null], /must be an object/],
+    ['preview not an object', [{ ...good, preview: '/previews/deepr-desktop.webp' }], /preview must be an object/],
+    ['preview missing phone', [{ ...good, preview: { desktop: '/previews/deepr-desktop.webp' } }], /preview\.phone is required/],
+    ['preview unknown field', [{ ...good, preview: { ...good.preview, wide: '/previews/deepr-desktop.webp' } }], /preview has unknown field "wide"/],
+    ['external preview', [{ ...good, preview: { ...good.preview, desktop: 'https://example.net/x.webp' } }], /preview\.desktop must be a path starting with \/previews\//],
+    ['preview outside /previews/', [{ ...good, preview: { ...good.preview, phone: '/icons/wodin.svg' } }], /preview\.phone must be a path starting with \/previews\//],
+    ['preview with ..', [{ ...good, preview: { ...good.preview, desktop: '/previews/../apps.json' } }], /preview\.desktop must not contain "\.\."/],
+    ['preview with a query', [{ ...good, preview: { ...good.preview, desktop: '/previews/deepr-desktop.webp?v=1' } }], /preview\.desktop must not have a query or hash/],
+    ['preview not webp', [{ ...good, preview: { ...good.preview, tablet: '/previews/deepr-desktop.png' } }], /preview\.tablet must name a \.webp file/],
+    ['preview names no file', [{ ...good, preview: { ...good.preview, desktop: '/previews/missing.webp' } }], /preview\.desktop names no file under previews\//],
+    ['preview on a private tile', [{ ...SECRET, preview: good.preview }], /preview is only allowed on public apps/],
+    ['preview on a placeholder', [{ ...SECRET, status: 'coming-soon', url: '#', preview: good.preview }], /preview is only allowed on public apps/],
   ];
+  assert.ok(good.preview, 'the first catalog entry has a preview to reuse');
   for (const [name, apps, re] of cases) {
     await t.test(name, st => {
       const dir = tempDir(st);
@@ -683,24 +708,56 @@ test('every public live app has Field Notes; schema declares them', () => {
 
 test('public cards render Field Notes title, summary and lesson; no field note number', t => {
   const dir = tempDir(t);
+  // The real catalog (every public card has a preview stamp) and the same
+  // catalog with no previews (every public card keeps the icon-only layout).
+  const catalogs = [
+    ['stamped', path.join(ROOT, 'apps.json'), readApps().apps],
+    ['icon-only', writeAppsFixture(dir, withoutPreviews(readApps().apps)), withoutPreviews(readApps().apps)],
+  ];
+  for (const [layout, appsFile, catalog] of catalogs)
   for (const [target, base] of [['azure', ''], ['oaks', '/explore']]) {
-    const out = path.join(dir, target);
-    buildOk(t, ['--out', out, '--target', target, ...(base ? ['--base-path', base] : [])]);
+    const out = path.join(dir, `${layout}-${target}`);
+    buildOk(t, ['--out', out, '--apps', appsFile, '--target', target, ...(base ? ['--base-path', base] : [])]);
     const html = read(out, 'index.html');
     assert.match(html, /<section class="public-apps">\s*<h2>🌐 Public<\/h2>\s*<div class="grid">/);
     assert.ok(!/Field note/i.test(html.replace(/Field Notes/g, '')), `${target}: no "Field note" label`);
 
-    for (const a of readApps().apps.filter(x => x.visibility === 'public' && x.fieldNotes)) {
+    for (const a of catalog.filter(x => x.visibility === 'public' && x.fieldNotes)) {
       const card = cardHtml(html, esc(a.url));
       assert.ok(card, `${target}: ${a.id} card found`);
       const { title, summary, lesson } = a.fieldNotes;
       const i = title.indexOf(': ');
-      assert.ok(card.includes(`<div class="card-title"><span class="t-name">${esc(title.slice(0, i))}<span class="t-sep">:</span></span> <span class="t-sub">${esc(title.slice(i + 2))}</span></div>`),
-        `${target}: ${a.id} title split into name (with colon) and violet subtitle`);
-      // Icon comes right before the title, and the title's text is the full Field Notes title.
-      assert.match(card, /<div class="card-icon">[\s\S]*?<\/div>\s*<div class="card-title">/);
-      assert.equal(unescapeHtml(card.match(/<div class="card-title">([\s\S]*?)<\/div>/)[1].replace(/<[^>]*>/g, '')), title,
-        `${target}: ${a.id} title text is the verbatim Field Notes title`);
+      if (a.preview) {
+        // Stamp first, inside the card link; then the icon inline beside the
+        // name, the subtitle under it; the heading's text is the full title.
+        const stamp = card.match(/<a class="card-link"[^>]*>\s*<div class="thumb">\s*<picture>([\s\S]*?)<\/picture>\s*<\/div>\s*<div class="stamp-head">/);
+        assert.ok(stamp, `${target}: ${a.id} stamp is the first thing in the card link`);
+        assert.ok(stamp[1].includes(`<source media="(max-width: 600px)" srcset="${base}${a.preview.phone}" type="image/webp">`), `${target}: ${a.id} phone crop on narrow screens`);
+        if (a.preview.tablet) {
+          assert.ok(stamp[1].includes(`<source media="(max-width: 820px)" srcset="${base}${a.preview.tablet}" type="image/webp">`), `${target}: ${a.id} tablet crop`);
+        }
+        assert.ok(stamp[1].indexOf('max-width: 600px') < stamp[1].indexOf('<img'), `${target}: ${a.id} sources before the img`);
+        assert.ok(stamp[1].includes(`<img src="${base}${a.preview.desktop}" width="132" height="88" loading="lazy" decoding="async" alt="Screenshot of ${esc(a.name)}">`),
+          `${target}: ${a.id} desktop img, lazy, sized, with alt text`);
+        assert.ok(card.includes(`<div class="stamp-title"><div class="card-icon">`), `${target}: ${a.id} icon inline in the title row`);
+        assert.ok(card.includes(`<span class="t-name">${esc(title.slice(0, i))}<span class="t-sep">:</span></span></div>\n            <span class="t-sub">${esc(title.slice(i + 2))}</span>\n          </div>`),
+          `${target}: ${a.id} name (with colon) beside the icon, violet subtitle under it`);
+        const head = card.match(/<div class="stamp-head">([\s\S]*?)\n          <\/div>/)[1]
+          .replace(/<div class="card-icon">[\s\S]*?<\/div>/, '');
+        assert.equal(unescapeHtml(head.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()), title,
+          `${target}: ${a.id} heading text is the verbatim Field Notes title`);
+        assert.ok(!card.includes('class="card-title"'), `${target}: ${a.id} no separate title block`);
+        assert.equal(/^<div class="card stamped"/.test(card), true, `${target}: ${a.id} stamped class`);
+      } else {
+        assert.ok(card.includes(`<div class="card-title"><span class="t-name">${esc(title.slice(0, i))}<span class="t-sep">:</span></span> <span class="t-sub">${esc(title.slice(i + 2))}</span></div>`),
+          `${target}: ${a.id} title split into name (with colon) and violet subtitle`);
+        // Icon comes right before the title, and the title's text is the full Field Notes title.
+        assert.match(card, /<div class="card-icon">[\s\S]*?<\/div>\s*<div class="card-title">/);
+        assert.equal(unescapeHtml(card.match(/<div class="card-title">([\s\S]*?)<\/div>/)[1].replace(/<[^>]*>/g, '')), title,
+          `${target}: ${a.id} title text is the verbatim Field Notes title`);
+        assert.ok(!/stamped|class="thumb"|<picture|stamp-head/.test(card), `${target}: ${a.id} no stamp markup without a preview`);
+        assert.ok(/^<div class="card"[ >]/.test(card), `${target}: ${a.id} plain card class`);
+      }
       assert.ok(card.includes(`<div class="card-desc">${esc(summary)}</div>`), `${target}: ${a.id} summary replaces description`);
       if (summary !== a.description) assert.ok(!card.includes(esc(a.description)), `${target}: ${a.id} old description not shown`);
       assert.ok(card.includes(`<blockquote class="card-lesson">\n          <p class="card-lesson-label">${LESSON_LABEL}</p>\n          <p class="card-lesson-text">${esc(lesson)}</p>\n        </blockquote>`),
@@ -716,13 +773,92 @@ test('public cards render Field Notes title, summary and lesson; no field note n
       if (a.icon.src) {
         assert.ok(card.includes(`<img class="card-favicon" src="${base}${a.icon.src}" alt="">`), `${target}: ${a.id} vendored icon`);
       }
-      assert.equal(/^<div class="card"[^>]*\bdata-keep-emoji\b/.test(card), a.icon.favicon === 'never' || Boolean(a.icon.src));
+      assert.equal(/^<div class="card[^"]*"[^>]*\bdata-keep-emoji\b/.test(card), a.icon.favicon === 'never' || Boolean(a.icon.src));
     }
 
-    // Private section keeps the compact card: no Field Notes markup there.
+    // Private section keeps the compact card: no Field Notes or stamp markup there.
     const priv = html.slice(html.indexOf('<section class="private-apps"'), html.indexOf('</section>', html.indexOf('<section class="private-apps"')));
     assert.ok(!priv.includes('card-lesson') && !priv.includes('t-sub'), `${target}: private section unchanged`);
+    assert.ok(!/stamped|class="thumb"|<picture|previews\//.test(priv), `${target}: no preview stamp in the private section`);
     assertOnePrivateSection(html, target);
+  }
+});
+
+test('a public card without a preview renders exactly as the icon-only card', t => {
+  const dir = tempDir(t);
+  const apps = readApps().apps;
+  const stripped = writeAppsFixture(dir, withoutPreviews(apps));
+  const onlyWodin = path.join(dir, 'one');
+  mkdirSync(onlyWodin);
+  // Only WODin loses its preview; every other card keeps its stamp.
+  const mixed = writeAppsFixture(onlyWodin, apps.map(a => (a.id === 'wodin' ? withoutPreviews([a])[0] : a)));
+  for (const target of ['azure', 'oaks']) {
+    const plainOut = path.join(dir, `plain-${target}`);
+    const mixedOut = path.join(dir, `mixed-${target}`);
+    buildOk(t, ['--out', plainOut, '--apps', stripped, '--target', target]);
+    buildOk(t, ['--out', mixedOut, '--apps', mixed, '--target', target]);
+    const plainHtml = read(plainOut, 'index.html');
+    const mixedHtml = read(mixedOut, 'index.html');
+    // No previews anywhere: no stamp markup in the cards and no previews/ dir.
+    const cardsArea = plainHtml.slice(plainHtml.indexOf('<section class="public-apps">'), plainHtml.indexOf('<footer>'));
+    assert.ok(!/class="card[^"]*stamped|class="thumb"|<picture|stamp-head|\/previews\//.test(cardsArea), `${target}: no stamp markup`);
+    assert.ok(!existsSync(path.join(plainOut, 'previews')), `${target}: no previews dir without previews`);
+    const classes = cardsOf(plainHtml).map(c => c.cls);
+    assert.equal(classes.filter(c => c === 'card').length, apps.filter(a => a.visibility === 'public').length, `${target}: every public card is plain`);
+    assert.ok(classes.every(c => c === 'card' || c === 'card coming-soon private-placeholder'), `${target}: no stamped class`);
+    // The WODin card is byte-identical to the icon-only build's.
+    const wodinUrl = esc(apps.find(a => a.id === 'wodin').url);
+    assert.equal(cardHtml(mixedHtml, wodinUrl), cardHtml(plainHtml, wodinUrl), `${target}: WODin without preview is the icon-only card`);
+    assert.match(cardHtml(mixedHtml, wodinUrl), /^<div class="card" data-keep-emoji>\n        <a class="card-link" [^>]*>\n          <div class="card-icon">/);
+    // The other cards still have their stamps, and only their files are emitted.
+    assert.equal(cardsOf(mixedHtml).filter(c => c.cls === 'card stamped').length, apps.filter(hasStamp).length - 1);
+    const emitted = listFiles(mixedOut).filter(f => f.startsWith('previews/'));
+    assert.ok(!emitted.some(f => f.includes('wodin')), `${target}: WODin's preview files are not emitted`);
+    assert.equal(emitted.length, previewPathsOf(apps).length - 3);
+  }
+});
+
+test('preview stamps are emitted by both targets and served under the base path', t => {
+  const dir = tempDir(t);
+  const apps = readApps().apps;
+  const expected = previewPathsOf(apps);
+  assert.equal(apps.filter(hasStamp).length, 7, 'all seven public projects have a preview');
+  assert.ok(apps.filter(a => a.visibility !== 'public').every(a => a.preview === undefined), 'no preview on private or placeholder entries');
+  for (const [target, base] of [['azure', ''], ['oaks', ''], ['oaks', '/explore']]) {
+    const out = path.join(dir, `${target}${base.replace('/', '-')}`);
+    buildOk(t, ['--out', out, '--target', target, ...(base ? ['--base-path', base] : [])]);
+    const files = listFiles(out);
+    assert.deepEqual(files.filter(f => f.startsWith('previews/')).map(f => '/' + f), expected, `${target}${base}: preview files`);
+    for (const src of expected) {
+      assert.ok(readFileSync(path.join(out, ...src.slice(1).split('/'))).equals(readFileSync(path.join(ROOT, ...src.slice(1).split('/')))),
+        `${target}${base}: ${src} bytes unchanged`);
+      const webp = readFileSync(path.join(ROOT, ...src.slice(1).split('/')));
+      assert.equal(webp.toString('latin1', 0, 4), 'RIFF');
+      assert.equal(webp.toString('latin1', 8, 12), 'WEBP');
+      assert.ok(webp.length < 20000, `${src} is a small stamp (${webp.length} bytes)`);
+    }
+    const html = read(out, 'index.html');
+    for (const src of expected) {
+      assert.ok(html.includes(`"${base}${src}"`), `${target}${base}: index.html references ${base}${src}`);
+    }
+    if (base) assert.ok(!html.includes('"/previews/'), `${target}${base}: every preview path carries the base path`);
+  }
+});
+
+test('WebP previews are cropped to 2x the stamp size', () => {
+  // Reads the VP8/VP8L/VP8X header of each committed preview.
+  const size = buf => {
+    const chunk = buf.toString('latin1', 12, 16);
+    if (chunk === 'VP8 ') return [buf.readUInt16LE(26) & 0x3fff, buf.readUInt16LE(28) & 0x3fff];
+    if (chunk === 'VP8L') { const b = buf.readUInt32LE(21); return [(b & 0x3fff) + 1, ((b >> 14) & 0x3fff) + 1]; }
+    if (chunk === 'VP8X') return [buf.readUIntLE(24, 3) + 1, buf.readUIntLE(27, 3) + 1];
+    throw new Error(`unknown WebP chunk ${chunk}`);
+  };
+  const want = { desktop: [264, 176], tablet: [208, 148], phone: [208, 148] };
+  for (const a of readApps().apps.filter(hasStamp)) {
+    for (const [k, src] of Object.entries(a.preview)) {
+      assert.deepEqual(size(readFileSync(path.join(ROOT, ...src.slice(1).split('/')))), want[k], `${a.id} ${k}`);
+    }
   }
 });
 
@@ -775,12 +911,24 @@ test('a public app without Field Notes falls back to name and description, no le
 test('a title without ": " renders whole in the title color', t => {
   const dir = tempDir(t);
   const out = path.join(dir, 'out');
-  const app = {
+  const stampedApp = {
     ...readApps().apps.find(a => a.id === 'deepr'),
     fieldNotes: { title: 'No subtitle here', summary: 's', lesson: 'l' },
   };
+  // Icon-only card (no preview).
+  const app = withoutPreviews([stampedApp])[0];
   buildOk(t, ['--out', out, '--apps', writeAppsFixture(dir, [app])]);
   assert.ok(read(out, 'index.html').includes('<div class="card-title">No subtitle here</div>'));
+
+  // Stamped card: the whole title is the name beside the icon, no subtitle line.
+  const stampedDir = path.join(dir, 'stamped');
+  mkdirSync(stampedDir);
+  const stampedOut = path.join(dir, 'stamped-out');
+  buildOk(t, ['--out', stampedOut, '--apps', writeAppsFixture(stampedDir, [stampedApp])]);
+  const card = cardHtml(read(stampedOut, 'index.html'), esc(stampedApp.url));
+  assert.match(card, /<div class="stamp-title"><div class="card-icon">[\s\S]*?<\/div><span class="t-name">No subtitle here<\/span><\/div>\n          <\/div>/);
+  assert.ok(!card.includes('t-sub'));
+  assert.deepEqual(cardsOf(read(stampedOut, 'index.html')).map(c => c.title), ['No subtitle here']);
 });
 
 test('Field Notes on a private tile never reach the public page or tiles.json', t => {
@@ -817,6 +965,18 @@ test('public grid is two columns, one on phones; lesson is a pull quote; private
   assert.match(css, /\.public-apps \.card-title:has\(> \.t-sub\) \{ display: contents; \}/);
   assert.match(css, /\.public-apps \.card-title \.t-name \{ grid-column: 2; grid-row: 1; align-self: center;/);
   assert.match(css, /\.public-apps \.card-title \.t-sub \{ grid-column: 1 \/ -1; grid-row: 2;/);
+  // Preview stamp (E3): stamp left, 132x88 on desktop, 104x74 at max-width 820px.
+  assert.match(css, /\.public-apps \.card\.stamped \{ grid-template-columns: 132px minmax\(0, 1fr\);/);
+  assert.match(css, /\.public-apps \.card\.stamped \.thumb \{ grid-column: 1; grid-row: 1;[^}]*width: 132px; height: 88px;[^}]*border-radius: 8px; overflow: hidden;/);
+  assert.match(css, /\.public-apps \.card\.stamped \.thumb img \{[^}]*object-fit: cover; object-position: top left; \}/);
+  assert.match(css, /\.public-apps \.card\.stamped \.stamp-head \{ grid-column: 2; grid-row: 1;/);
+  assert.match(css, /\.public-apps \.card\.stamped \.card-icon \{ flex: 0 0 36px; width: 36px; height: 36px;/);
+  assert.match(css, /\.public-apps \.card\.stamped \.stamp-head \.t-sub \{ color: var\(--violet-h\);/);
+  for (const k of ['card-desc', 'card-lesson', 'card-footer']) {
+    assert.match(css, new RegExp(`\\.public-apps \\.card\\.stamped \\.${k} \\{ grid-column: 1 \\/ -1;`), `${k} runs full width`);
+  }
+  assert.match(css, /@media \(max-width: 820px\) \{\s*\.public-apps \.card\.stamped \{ grid-template-columns: 104px minmax\(0, 1fr\); \}\s*\.public-apps \.card\.stamped \.thumb \{ width: 104px; height: 74px; \}/);
+  assert.match(css, /@media \(max-width: 600px\) \{[^@]*\.public-apps \.card\.stamped \.card-icon \{[^}]*width: 28px; height: 28px;/);
   assert.ok(!/\.private-apps \.grid/.test(css), 'no private grid override');
   assert.ok(!/\.private-apps \.card/.test(css), 'no private card override');
 });

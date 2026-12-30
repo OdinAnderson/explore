@@ -109,6 +109,31 @@ function iconSrcError(src) {
   return null;
 }
 
+// preview.desktop / .tablet / .phone: a vendored WebP screenshot crop for a
+// public card's postage stamp, a path under /previews/ naming a .webp file in
+// the repo's previews/ directory. Same rules as icon.src otherwise.
+const PREVIEWS_DIR = path.join(ROOT, 'previews');
+const previewFile = src => path.join(PREVIEWS_DIR, ...src.slice('/previews/'.length).split('/'));
+
+function previewSrcError(src) {
+  if (typeof src !== 'string' || !src.startsWith('/previews/')) return 'must be a path starting with /previews/';
+  if (src.includes('..')) return 'must not contain ".."';
+  if (/[?#]/.test(src)) return 'must not have a query or hash';
+  if (/[\\\0]|\/\//.test(src)) return 'must be a plain /previews/ path';
+  if (!src.endsWith('.webp')) return 'must name a .webp file';
+  const file = previewFile(src);
+  if (!file.startsWith(PREVIEWS_DIR + path.sep) || !existsSync(file) || !statSync(file).isFile()) {
+    return `names no file under previews/ (${src})`;
+  }
+  return null;
+}
+
+// Optional preview keys. desktop and phone are required when preview is set;
+// tablet (the 104x74 stamp at max-width 820px) falls back to desktop.
+const PREVIEW_KEYS = ['desktop', 'tablet', 'phone'];
+const PREVIEW_REQUIRED = ['desktop', 'phone'];
+const previewPaths = preview => PREVIEW_KEYS.map(k => preview[k]).filter(Boolean);
+
 // Optional Field Notes text (public cards). All three keys, non-empty strings.
 const FIELD_NOTES_KEYS = ['title', 'summary', 'lesson'];
 
@@ -159,6 +184,21 @@ function validate(data) {
       const err = iconSrcError(app.icon.src);
       req(!err, `${at}: icon.src ${err}`);
     }
+    if (app.preview !== undefined) {
+      const pv = app.preview;
+      if (!pv || typeof pv !== 'object' || Array.isArray(pv)) {
+        errors.push(`${at}: preview must be an object`);
+      } else {
+        // Preview screenshots are public files: only public cards may have one.
+        req(app.visibility === 'public', `${at}: preview is only allowed on public apps`);
+        for (const k of PREVIEW_REQUIRED) req(pv[k] !== undefined, `${at}: preview.${k} is required`);
+        for (const k of Object.keys(pv)) {
+          if (!PREVIEW_KEYS.includes(k)) { errors.push(`${at}: preview has unknown field "${k}"`); continue; }
+          const err = previewSrcError(pv[k]);
+          req(!err, `${at}: preview.${k} ${err}`);
+        }
+      }
+    }
     req(Array.isArray(app.tags), `${at}: tags must be an array`);
     req(['live', 'coming-soon', 'archived'].includes(app.status), `${at}: invalid status`);
     req(['public', 'authenticated'].includes(app.visibility), `${at}: invalid visibility`);
@@ -200,6 +240,37 @@ function renderFieldNotesTitle(title) {
   return `<span class="t-name">${escapeHtml(title.slice(0, i))}<span class="t-sep">:</span></span> <span class="t-sub">${escapeHtml(title.slice(i + 2))}</span>`;
 }
 
+// The stamp's <picture>: the phone crop on narrow screens (max-width 600px),
+// the tablet crop up to 820px when there is one, else the desktop crop.
+// width/height are the desktop stamp's CSS size; the CSS sets the real size.
+function renderPreview(app, base) {
+  const src = k => escapeHtml(withBase(base, app.preview[k]));
+  const tablet = app.preview.tablet
+    ? `\n              <source media="(max-width: 820px)" srcset="${src('tablet')}" type="image/webp">`
+    : '';
+  return `<div class="thumb">
+            <picture>
+              <source media="(max-width: 600px)" srcset="${src('phone')}" type="image/webp">${tablet}
+              <img src="${src('desktop')}" width="132" height="88" loading="lazy" decoding="async" alt="${escapeHtml(`Screenshot of ${app.name}`)}">
+            </picture>
+          </div>`;
+}
+
+// The stamped card's heading: icon and name on one line, the subtitle (after
+// the first ": ") on its own line below. The whitespace between them keeps the
+// heading's text content the full title.
+function renderStampHead(title, iconInner) {
+  const i = title.indexOf(': ');
+  const split = i > 0;
+  const name = split
+    ? `<span class="t-name">${escapeHtml(title.slice(0, i))}<span class="t-sep">:</span></span>`
+    : `<span class="t-name">${escapeHtml(title)}</span>`;
+  const sub = split ? `\n            <span class="t-sub">${escapeHtml(title.slice(i + 2))}</span>` : '';
+  return `<div class="stamp-head">
+            <div class="stamp-title"><div class="card-icon">${iconInner}</div>${name}</div>${sub}
+          </div>`;
+}
+
 // ── Render one card ──────────────────────────────────────────────────────────
 // opts.fieldNotes: the Public section passes true, so an app with fieldNotes
 // shows its title, summary and lesson. Without fieldNotes (or in the Private
@@ -234,7 +305,6 @@ function renderCard(app, base = '', opts = {}) {
     ? `\n          <a class="card-repo" href="https://github.com/${app.repo}" target="_blank" rel="noopener" aria-label="View source on GitHub">\n            ${REPO_SVG}\n            Repo\n          </a>`
     : '';
 
-  const title = notes ? renderFieldNotesTitle(notes.title) : escapeHtml(app.name);
   const desc = escapeHtml(notes ? notes.summary : app.description);
   const lesson = notes
     ? `\n        <blockquote class="card-lesson">
@@ -243,6 +313,26 @@ function renderCard(app, base = '', opts = {}) {
         </blockquote>`
     : '';
 
+  // Postage-stamp layout (public section only): the screenshot sits on the
+  // left inside the card link; the icon sits inline beside the name and the
+  // subtitle sits under it. A card without a preview keeps the icon-only
+  // layout below, byte for byte.
+  const stamped = opts.fieldNotes && app.preview && app.visibility === 'public' && !comingSoon;
+  if (stamped) {
+    return `      <div class="${cardClass} stamped"${keepEmojiAttr}${appIdAttr}>
+        <a class="card-link" ${linkAttrs}>
+          ${renderPreview(app, base)}
+          ${renderStampHead(notes ? notes.title : app.name, iconInner)}
+          <div class="card-desc">${desc}</div>
+        </a>${lesson}
+        <div class="card-footer">
+          <span class="tag ${tagClass}">${tagLabel}</span>${wipTag}${repoLink}
+          <span class="card-arrow">→</span>
+        </div>
+      </div>`;
+  }
+
+  const title = notes ? renderFieldNotesTitle(notes.title) : escapeHtml(app.name);
   return `      <div class="${cardClass}"${keepEmojiAttr}${appIdAttr}>
         <a class="card-link" ${linkAttrs}>
           <div class="card-icon">${iconInner}</div>
@@ -777,12 +867,23 @@ function build(opts) {
   if (existsSync(path.join(ROOT, 'assets'))) {
     cpSync(path.join(ROOT, 'assets'), path.join(out, 'assets'), { recursive: true });
   }
+  // Preview stamps: only the files public cards name (validation allows
+  // preview on public apps only), never the whole previews/ directory.
+  rmSync(path.join(out, 'previews'), { recursive: true, force: true });
+  const previewSrcs = [...new Set(publicApps.filter(a => a.preview).flatMap(a => previewPaths(a.preview)))].sort();
+  for (const src of previewSrcs) {
+    const dest = path.join(out, ...src.slice(1).split('/'));
+    mkdirSync(path.dirname(dest), { recursive: true });
+    cpSync(previewFile(src), dest);
+  }
 
   // Service worker: name the cache from a hash of everything in the shell, so
   // any content change invalidates old caches without a hand-edited version.
   const swTemplate = readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   const hasher = createHash('sha256').update(appsJsonRaw).update('\0').update(template)
     .update('\0').update(swTemplate).update('\0').update(readFileSync(path.join(ROOT, 'manifest.json')));
+  // Re-shot previews keep their file names, so their bytes go into the hash.
+  for (const src of previewSrcs) hasher.update('\0' + src + '\0').update(readFileSync(previewFile(src)));
   if (oaks) hasher.update('\0oaks');
   if (base) hasher.update('\0base:' + base);
   const hash = hasher.digest('hex').slice(0, 8);

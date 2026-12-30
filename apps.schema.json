@@ -78,6 +78,29 @@
             }
           }
         },
+        "preview": {
+          "type": "object",
+          "description": "Optional screenshot stamp for a public card (public apps only). When set, the card shows a postage-stamp preview on the left, with the icon inline beside the name. Without it the card keeps the icon-only layout. Each path must start with /previews/, end in .webp, have no \"..\", query or hash, and name a file in the repo's previews/ directory (checked at build time). scripts/capture-previews.py re-shoots them.",
+          "required": ["desktop", "phone"],
+          "additionalProperties": false,
+          "properties": {
+            "desktop": {
+              "type": "string",
+              "pattern": "^/previews/(?!.*\\.\\.)[^?#\\\\]+\\.webp$",
+              "description": "264x176 crop of a 1280x800 capture, shown in the 132x88 stamp above 820px wide."
+            },
+            "tablet": {
+              "type": "string",
+              "pattern": "^/previews/(?!.*\\.\\.)[^?#\\\\]+\\.webp$",
+              "description": "Optional 208x148 crop of the same desktop capture, shown in the 104x74 stamp from 601px to 820px wide. Without it the desktop crop is used."
+            },
+            "phone": {
+              "type": "string",
+              "pattern": "^/previews/(?!.*\\.\\.)[^?#\\\\]+\\.webp$",
+              "description": "208x148 crop of a 390x844 phone capture, shown in the 104x74 stamp at 600px wide and below."
+            }
+          }
+        },
         "tags": { "type": "array", "items": { "type": "string" } },
         "status": { "enum": ["live", "coming-soon", "archived"] },
         "visibility": {
